@@ -25,6 +25,10 @@ on:
         description: "Skicka notiser"
         type: boolean
         default: true
+      paminnelse:
+        description: "Skicka 17:00-påminnelsen med alla aktier i Köpläge (startas av Claude-uppgiften 16:53)"
+        type: boolean
+        default: false
 
 concurrency:
   group: divergens_live
@@ -71,6 +75,11 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: python -u divergens_notis.py --lage ${{ inputs.lage || 'prel' }} --marknad ${{ inputs.marknad || 'alla' }}
+      - name: Påminnelse 17:00
+        if: steps.kurser.outputs.stangt != '1' && inputs.paminnelse
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python -u divergens_paminnelse.py
       - name: Spara
         if: steps.kurser.outputs.stangt != '1'
         run: |
