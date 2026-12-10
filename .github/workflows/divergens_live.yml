@@ -1,7 +1,7 @@
 name: Divergensscreen
 
 # Bygger Divergensscreen med kurser under dagen (preliminärt) eller efter stängning (bekräftat) och skickar notiser.
-# Startas av den schemalagda Claude-uppgiften (varje timme 09:15-17:15 och efter stängning), som sedan publicerar
+# Startas av den schemalagda Claude-uppgiften (10:15, 13:15, 16:15 och efter stängning), som sedan publicerar
 # divergens.html till artefakten. Dessutom körs den var 15:e minut under börsdagen (prel, notiser) så att notiserna
 # kommer tätare; sidan publiceras fortfarande bara av Claude-uppgiften. GitHubs schemaläggning kan försena körningar 5-20 minuter.
 # Tiderna är UTC och täcker 09:00-17:30 svensk tid både sommar- och vintertid; utanför börsens öppettider avbryter
@@ -9,6 +9,10 @@ name: Divergensscreen
 on:
   schedule:
     - cron: "*/15 7-16 * * 1-5"
+    # 17:00-påminnelsen (Köpläge före stängning 17:30). 15:45 UTC = 16:45 vintertid, 14:45 UTC = 16:45 sommartid;
+    # steget nedan skickar bara när klockan i Stockholm är 16, så bara en av dem ger påminnelse per dag.
+    - cron: "45 15 * * 1-5"
+    - cron: "45 14 * * 1-5"
   workflow_dispatch:
     inputs:
       lage:
@@ -26,7 +30,7 @@ on:
         type: boolean
         default: true
       paminnelse:
-        description: "Skicka 17:00-påminnelsen med alla aktier i Köpläge (startas av Claude-uppgiften 16:53)"
+        description: "Skicka påminnelsen med alla aktier i Köpläge manuellt (sköts annars av schemat 16:45)"
         type: boolean
         default: false
 
@@ -76,10 +80,14 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: python -u divergens_notis.py --lage ${{ inputs.lage || 'prel' }} --marknad ${{ inputs.marknad || 'alla' }}
       - name: Påminnelse 17:00
-        if: steps.kurser.outputs.stangt != '1' && inputs.paminnelse
+        if: steps.kurser.outputs.stangt != '1' && (inputs.paminnelse || (github.event_name == 'schedule' && (github.event.schedule == '45 15 * * 1-5' || github.event.schedule == '45 14 * * 1-5')))
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: python -u divergens_paminnelse.py
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=Europe/Stockholm date +%H)" != "16" ]; then
+            echo "Fel timme i Stockholm för påminnelsen (sommar-/vintertid), hoppar över."; exit 0
+          fi
+          python -u divergens_paminnelse.py
       - name: Spara
         if: steps.kurser.outputs.stangt != '1'
         run: |
