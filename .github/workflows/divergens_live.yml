@@ -10,7 +10,7 @@ on:
   schedule:
     - cron: "*/15 7-16 * * 1-5"
     # 17:00-påminnelsen (Köpläge före stängning 17:30). 15:45 UTC = 16:45 vintertid, 14:45 UTC = 16:45 sommartid;
-    # steget nedan skickar bara när klockan i Stockholm är 16, så bara en av dem ger påminnelse per dag.
+    # steget nedan väljer rätt rad efter sommar-/vintertid, så bara en av dem ger påminnelse per dag.
     - cron: "45 15 * * 1-5"
     - cron: "45 14 * * 1-5"
   workflow_dispatch:
@@ -84,8 +84,13 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=Europe/Stockholm date +%H)" != "16" ]; then
-            echo "Fel timme i Stockholm för påminnelsen (sommar-/vintertid), hoppar över."; exit 0
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            # Vintertid (+0100) ska använda 45 15, sommartid (+0200) 45 14; den andra körningen hoppas över.
+            off=$(TZ=Europe/Stockholm date +%z)
+            if { [ "$off" = "+0100" ] && [ "${{ github.event.schedule }}" != "45 15 * * 1-5" ]; } || \
+               { [ "$off" = "+0200" ] && [ "${{ github.event.schedule }}" != "45 14 * * 1-5" ]; }; then
+              echo "Fel schema för årstiden, hoppar över påminnelsen."; exit 0
+            fi
           fi
           python -u divergens_paminnelse.py
       - name: Spara
