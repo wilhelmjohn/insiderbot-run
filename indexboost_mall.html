@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indexboost</title>
+<meta name="claude:search" content="Papperstest av att öka indexexponeringen till 2x hävstång på OMXS30 när marknaden är rädd. Visar dagens läge mot gränserna för VIX och RSI, OMXS30 senaste året med signaldagar, papperstestets affärer och hur samma regler gått sedan 2008. Instrumentliknande sida med skalor och kurvor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f6f6f7,#1c1d20);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#cfd1d5,#2c2e33);--acc:#ff4f00;--acc2:light-dark(#2b2d31,#c9ccd1);--up:light-dark(#1b7a45,#5fcf8c);--dn:light-dark(#b33a2e,#f08a80);--band:light-dark(rgba(255,79,0,.13),rgba(255,79,0,.2))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-inline:max(16px,env(safe-area-inset-left,0px));padding-block:20px 48px}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1{font-weight:600;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-weight:600;font-size:20px;margin:0 0 4px;text-wrap:balance}
+.mut{color:var(--mute);font-size:14px}
+.n{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+section{display:flex;flex-direction:column;gap:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-weight:500;color:var(--mute)}
+.pos{color:var(--up)}.neg{color:var(--dn)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.state{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+.big{font-size:clamp(26px,5vw,38px);font-weight:600;line-height:1.1}
+.big.on{color:var(--acc)}
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.g{background:var(--card);border-radius:10px;padding:14px 16px 10px}
+.g .row{display:flex;justify-content:space-between;align-items:baseline}
+.g .val{font-size:30px;font-weight:500}
+.g svg{display:block;width:100%;height:46px;margin-top:6px}
+</style>
+<section class="top">
+  <div>
+    <h1>Indexboost</h1>
+    <div class="mut" id="upd">2x OMXS30 när marknaden är rädd · papperstest, ingen handel</div>
+  </div>
+  <div class="state"><span class="big" id="lage"></span><span class="mut" id="lage2"></span></div>
+  <div class="gauges">
+    <div class="g"><div class="row"><span>VIX</span><span class="mut">signal över 30</span></div><div class="val n" id="vixv"></div><svg id="vixg"></svg></div>
+    <div class="g"><div class="row"><span>RSI(9) OMXS30</span><span class="mut">signal under 30</span></div><div class="val n" id="rsiv"></div><svg id="rsig"></svg></div>
+  </div>
+</section>
+
+<style>
+.chart{background:var(--card);border-radius:10px;padding:12px 8px 6px}
+.chart svg{display:block;width:100%}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);padding:0 8px}
+.sw{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+</style>
+<section>
+  <h2>OMXS30 senaste året, signaldagar markerade</h2>
+  <div class="chart"><svg id="yr" height="380"></svg>
+    <div class="lgd"><span><i class="sw" style="background:var(--band)"></i>Signal (VIX över 30 eller RSI under 30)</span><span><i class="sw" style="background:var(--acc)"></i>Gräns 30</span></div>
+  </div>
+</section>
+
+<section>
+  <h2 id="paph">Papperstestet</h2>
+  <div class="mut" id="papsub"></div>
+  <div class="scroll"><table id="paptab"></table></div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k{background:var(--card);border-radius:10px;padding:12px 14px}
+.k b{display:block;font-size:24px;font-weight:500}
+.k span{font-size:13px;color:var(--mute)}
+</style>
+<section>
+  <h2 id="fach">Samma regler sedan 2008</h2>
+  <div class="mut">Facit med kostnader enligt Nordnet (1 % ränta på lånedelen, 0,15 % spread per köp och sälj). Köp och sälj vid öppning dagen efter signalen.</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="chart"><svg id="eq" height="260"></svg>
+    <div class="lgd"><span><i class="sw" style="background:var(--acc)"></i>Strategin</span><span><i class="sw" style="background:var(--acc2)"></i>Behålla OMXS30</span><span>Logaritmisk skala, 1 = start</span></div>
+  </div>
+  <h2 style="font-size:17px;margin-top:6px">Senaste perioderna</h2>
+  <div class="scroll"><table id="factab"></table></div>
+</section>
+
+<style>
+ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+</style>
+<section>
+  <h2>Regler</h2>
+  <ul class="rules">
+    <li>Signal efter USA-stängning: VIX över 30 eller RSI(9) på OMXS30 under 30.</li>
+    <li>Köp 2x vid öppningen nästa dag. Notis kommer kvällen före.</li>
+    <li>Sälj efter 20 handelsdagar, eller nästa morgon om OMXS30 stänger 7 % under inträdet.</li>
+    <li>Ingen ny period förrän 20 handelsdagar efter förra inträdet.</li>
+    <li>Kolla köp- och säljkurs i ett bull X2 innan. Hög spread vid oro äter upp det mesta av fördelen.</li>
+  </ul>
+  <div class="mut">Det här är ett papperstest, ingen köp- eller säljrekommendation.</div>
+</section>
+
+<script>
+{
+const D=/*__DATA__*/null;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(x,d=1)=>x==null?'–':x.toFixed(d).replace('.',',').replace('-','−');
+const pc=(x,d=1)=>x==null?'–':(x>0?'+':x<0?'−':'±')+Math.abs(x*100).toFixed(d).replace('.',',')+' %';
+const cls=x=>x>0?'pos':x<0?'neg':'';
+const MON=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+const dd=s=>`${+s.slice(8,10)} ${MON[+s.slice(5,7)-1]}`;
+const ddy=s=>`${dd(s)} ${s.slice(0,4)}`;
+const NS='http://www.w3.org/2000/svg';
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+$('upd').textContent=`Uppdaterad ${ddy(D.uppdaterad)} · 2x OMXS30 när marknaden är rädd · papperstest, ingen handel`;
+const P=D.papper;
+const LG={ute:['Ute, 1x index',''],inne:['Inne 2x',''],kop:['Öka till 2x i morgon','on'],salj:['Tillbaka till 1x i morgon','on']};
+let lg=P?LG[P.lage]:['Startar '+ddy(D.start),''];
+if(P&&P.lage==='inne'){lg=['Inne 2x, dag '+P.dag_i_period+' av 20','on']}
+$('lage').textContent=lg[0]; if(lg[1]) $('lage').classList.add('on');
+const inn=P&&P.inne;
+$('lage2').textContent=inn?`Inträde ${nf(inn.inkurs,2)} den ${dd(inn.in)}, stopp ${nf(inn.stopp,2)}, ${pc(inn.sedan)} sedan dess`:
+  (D.signal_idag?'Signal i dag':'Ingen signal i dag. OMXS30 '+nf(D.omx,2));
+$('vixv').textContent=nf(D.vix); $('rsiv').textContent=nf(D.rsi9,0);
+
+function gauge(svg,val,min,max,lim,above){
+  const W=svg.clientWidth,H=46,x=v=>8+(W-16)*(Math.min(max,Math.max(min,v))-min)/(max-min);
+  let s=`<rect x="${above?x(lim):8}" y="14" width="${above?W-8-x(lim):x(lim)-8}" height="10" fill="${css('--band')}"/>`;
+  s+=`<line x1="8" x2="${W-8}" y1="24" y2="24" stroke="${css('--mute')}"/>`;
+  for(let t=min;t<=max;t+=(max-min)/5){s+=`<line x1="${x(t)}" x2="${x(t)}" y1="20" y2="24" stroke="${css('--mute')}"/><text x="${x(t)}" y="40" font-size="11" text-anchor="middle" fill="${css('--mute')}">${t}</text>`}
+  s+=`<line x1="${x(lim)}" x2="${x(lim)}" y1="10" y2="28" stroke="${css('--acc')}" stroke-width="2"/>`;
+  s+=`<path d="M${x(val)-6},2 L${x(val)+6},2 L${x(val)},12 Z" fill="${css('--ink')}"/><line x1="${x(val)}" x2="${x(val)}" y1="12" y2="24" stroke="${css('--ink')}" stroke-width="2"/>`;
+  svg.innerHTML=s;
+}
+
+function yr(){
+  const svg=$('yr'),W=svg.clientWidth,S=D.serie,n=S.length,L=44,R=10;
+  const strips=[[10,190,'OMXS30',1],[214,290,'VIX',2],[304,370,'RSI(9)',3]];
+  const x=i=>L+(W-L-R)*i/(n-1);
+  let s='';
+  // signalband
+  S.forEach((r,i)=>{if(r[4]) s+=`<rect x="${x(i)-(W-L-R)/(n-1)/2}" y="6" width="${Math.max(1.5,(W-L-R)/(n-1))}" height="368" fill="${css('--band')}"/>`});
+  for(const [y0,y1,name,k] of strips){
+    const vals=S.map(r=>r[k]);let lo=Math.min(...vals),hi=Math.max(...vals);
+    if(k===2){lo=Math.min(lo,10);hi=Math.max(hi,35)} if(k===3){lo=0;hi=100}
+    const pad=(hi-lo)*.05;lo-=pad;hi+=pad;
+    const y=v=>y1-(y1-y0)*(v-lo)/(hi-lo);
+    const tk=k===3?[30,70]:k===2?[20,30]:[lo+(hi-lo)*.2,lo+(hi-lo)*.8].map(Math.round);
+    for(const t of tk) s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="${t===30&&k>1?css('--acc'):css('--line')}" ${t===30&&k>1?'stroke-width="1.5"':''}/><text x="${L-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${t}</text>`;
+    s+=`<text x="${L+4}" y="${y0+12}" font-size="12" fill="${css('--mute')}">${name}</text>`;
+    s+=`<polyline fill="none" stroke="${css('--ink')}" stroke-width="${k===1?2:1.5}" stroke-linejoin="round" points="${S.map((r,i)=>x(i).toFixed(1)+','+y(r[k]).toFixed(1)).join(' ')}"/>`;
+  }
+  let last=-1;S.forEach((r,i)=>{const m=r[0].slice(5,7);if(m!==S[Math.max(0,i-1)][0].slice(5,7)&&i-last>18&&x(i)<W-30){last=i;s+=`<text x="${x(i)}" y="376" font-size="11" text-anchor="middle" fill="${css('--mute')}">${MON[+m-1]}</text>`}});
+  svg.innerHTML=s;
+}
+
+function eq(){
+  const svg=$('eq'),W=svg.clientWidth,H=260,K=D.facit.kurva,n=K.length,L=44,R=10,T=10,B=24;
+  const all=K.flatMap(r=>[r[1],r[2]]),lo=Math.log(Math.min(...all)*.95),hi=Math.log(Math.max(...all)*1.05);
+  const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(Math.log(v)-lo)/(hi-lo));
+  let s='';
+  for(const t of [1,2,4,8,16,32].filter(t=>Math.log(t)>lo&&Math.log(t)<hi)) s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--line')}"/><text x="${L-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${t}</text>`;
+  let ly='';K.forEach((r,i)=>{const yy=r[0].slice(0,4);if(yy!==ly&&+yy%3===0&&x(i)<W-20){s+=`<text x="${x(i)}" y="${H-6}" font-size="11" text-anchor="middle" fill="${css('--mute')}">${yy}</text>`}ly=yy});
+  s+=`<polyline fill="none" stroke="${css('--acc2')}" stroke-width="1.5" points="${K.map((r,i)=>x(i).toFixed(1)+','+y(r[2]).toFixed(1)).join(' ')}"/>`;
+  s+=`<polyline fill="none" stroke="${css('--acc')}" stroke-width="2" points="${K.map((r,i)=>x(i).toFixed(1)+','+y(r[1]).toFixed(1)).join(' ')}"/>`;
+  svg.innerHTML=s;
+}
+
+const F=D.facit.sammanfattning;
+$('fach').textContent=`Samma regler sedan 2008: ${pc(F.strategi_ar)} per år mot ${pc(F.index_ar)} för index`;
+$('kpis').innerHTML=[
+  [pc(F.strategi_ar),'per år, strategin'],[pc(F.index_ar),'per år, behålla index'],
+  [pc(F.strategi_dd,0),'största fall, strategin'],[pc(F.index_dd,0),'största fall, index'],
+  [nf(F.perioder_ar),'perioder per år'],[Math.round(F.andel_2x*100)+' %','av tiden på 2x']
+].map(([b,t])=>`<div class="k"><b class="n">${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+
+const rad=a=>`<tr><td>${ddy(a.in)}</td><td class="n">${nf(a.inkurs,0)}</td><td>${ddy(a.ut)}</td><td class="n ${cls(a.index)}">${pc(a.index)}</td><td class="n ${cls(a.hav)}">${pc(a.hav)}</td><td>${esc(a.orsak)}</td></tr>`;
+const head='<thead><tr><th>In</th><th>Kurs</th><th>Ut</th><th>Index</th><th>2x</th><th>Varför ut</th></tr></thead>';
+const fi=D.facit.inne,fl=D.facit.lage;
+const pag=fi?`<tr><td>${ddy(fi.in)}</td><td class="n">${nf(fi.inkurs,0)}</td><td>${fl==='salj'?'säljs nästa dag':'pågår'}</td><td class="n ${cls(fi.sedan)}">${pc(fi.sedan)}</td><td class="n">–</td><td>${esc(fi.orsak||'')}</td></tr>`:'';
+$('factab').innerHTML=head+'<tbody>'+pag+D.facit.affarer.slice().reverse().map(rad).join('')+'</tbody>';
+
+if(!P){$('papsub').textContent=`Startar ${ddy(D.start)}. Första notisen kommer kvällen när VIX går över 30 eller RSI(9) under 30.`;$('paptab').hidden=true}
+else{
+  const k=P.kurva,last=k[k.length-1];
+  $('paph').textContent=`Papperstestet sedan ${ddy(D.start)}: ${pc(last[1]-1)} mot ${pc(last[2]-1)} för index`;
+  $('papsub').textContent=P.affarer.length?`${P.affarer.length} avslutade perioder.`:'Inga avslutade perioder än.';
+  const ev=P.handelser.slice().reverse();
+  $('paptab').innerHTML=ev.length?'<thead><tr><th>Dag</th><th>Händelse</th><th>Detalj</th></tr></thead><tbody>'+ev.map(h=>`<tr><td>${ddy(h.dag)}</td><td>${esc(h.typ)}</td><td class="n">${h.kurs?nf(h.kurs,2):h.orsak?esc(h.orsak):h.vix!=null?'VIX '+nf(h.vix)+', RSI '+nf(h.rsi,0):''}</td></tr>`).join('')+'</tbody>':'';
+}
+
+const draw=()=>{gauge($('vixg'),D.vix,10,60,30,true);gauge($('rsig'),D.rsi9,0,100,30,false);yr();eq()};
+const ro=new ResizeObserver(draw);ro.observe($('yr'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script>
+</main></body></html>

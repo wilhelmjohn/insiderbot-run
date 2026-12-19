@@ -2,7 +2,8 @@ name: Indexboost
 
 # Papperstest: 2x OMXS30 vid oro (VIX>30 eller RSI9<30), 20 dagar, stopp −7 %. Ingen handel.
 # Körs efter USA-stängning så att dagens VIX finns; köp/sälj sker på papper vid nästa dags öppning.
-# Skriver indexboost.json och skickar ntfy-notis kvällen före varje köp och sälj (indexboost.py).
+# Skriver indexboost.json och indexboost.html och skickar ntfy-notis kvällen före varje köp och sälj (indexboost.py).
+# Den schemalagda Claude-uppgiften "Indexboost sida" publicerar indexboost.html till artefakten efteråt.
 on:
   schedule:
     - cron: "50 21 * * 1-5"   # 22:50 vintertid / 23:50 sommartid, efter VIX-stängningen
@@ -31,19 +32,20 @@ jobs:
         with:
           path: _kod
           persist-credentials: false
-      - run: cp _kod/indexboost.py _kod/notis.py .
+      - run: cp _kod/indexboost.py _kod/indexboost_mall.html _kod/notis.py .
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pandas numpy requests yfinance
       - name: Papperstest och notiser
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          INDEXBOOST_LANK: https://claude.ai/artifact/HRCHPPWP6553fsnFmNdwfj
         run: python -u indexboost.py
       - name: Spara
         run: |
           git config user.name "insiderbot"
           git config user.email "insiderbot@users.noreply.github.com"
-          for f in indexboost.json indexboost_notis.json; do [ -f "$f" ] && git add "$f"; done
+          for f in indexboost.json indexboost.html indexboost_notis.json; do [ -f "$f" ] && git add "$f"; done
           git diff --cached --quiet || git commit -m "indexboost: papperstest $(TZ=Europe/Stockholm date +'%F %H:%M')"
           for i in 1 2 3 4; do
             if git pull --rebase -X theirs --autostash origin main && git push; then exit 0; fi
