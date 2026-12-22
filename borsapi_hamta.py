@@ -89,7 +89,9 @@ def dag():
     per_bolag = {}
     for x in pos:
         isin = x.get("isin") or (x.get("company") or {}).get("isin")
-        if isin: per_bolag.setdefault(isin, []).append(x)
+        if isin:
+            x = {k: v for k, v in x.items() if k not in ("company", "companies")} | {"isin": isin}
+            per_bolag.setdefault(isin, []).append(x)
     for isin, xs in per_bolag.items():
         fil = UT / "blankning" / f"{isin}.json"
         d = json.loads(fil.read_text(encoding="utf-8")) if fil.exists() else {"hamtad": None, "data": []}
@@ -107,19 +109,16 @@ def dag():
         for x in sid:
             rader_t.append({"datum": idag, "isin": x.get("isin") or (x.get("company") or {}).get("isin"),
                             "namn": x.get("name") or x.get("issuer_name") or (x.get("company") or {}).get("name"),
-                            "total": x.get("total_percentage", x.get("percentage")),
-                            "antal": x.get("position_count", x.get("holders"))})
+                            "total": x.get("total_short_percentage", x.get("total_percentage")),
+                            "antal": x.get("active_positions_count", x.get("position_count"))})
         off += len(sid)
         if len(sid) < 100 or off > 2000: break
-    ut = UT / "blankning_totalt.csv"; ny = not ut.exists()
-    gamla = set()
-    if not ny:
-        gamla = {(r["datum"], r["isin"]) for r in csv.DictReader(ut.open(encoding="utf-8"))}
-    with ut.open("a", newline="", encoding="utf-8") as fh:
+    ut = UT / "blankning_totalt.csv"   # en ögonblicksbild per dag; dagens rader skrivs om vid ny körning samma dag
+    gamla = [r for r in csv.DictReader(ut.open(encoding="utf-8"))] if ut.exists() else []
+    gamla = [r for r in gamla if r["datum"] != idag]
+    with ut.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=["datum", "isin", "namn", "total", "antal"])
-        if ny: w.writeheader()
-        for r in rader_t:
-            if (r["datum"], r["isin"]) not in gamla: w.writerow(r)
+        w.writeheader(); w.writerows(gamla + rader_t)
     efter = kvar()
     logg(f"flöde: {len(pos)} positioner ({nya_ut} nya, {len(per_bolag)} bolag); marknadslista: {len(rader_t)} bolag; "
          f"kvot {fore} -> {efter}")
