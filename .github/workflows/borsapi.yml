@@ -1,0 +1,54 @@
+name: BörsAPI
+
+# Hämtar kvartalsrapporter och blankningshistorik från borsapi.se till datarepot (borsapi/, borsapi_logg.txt).
+# Kräver hemligheten BORSAPI_KEY. Startas för hand (workflow_dispatch) tills formatet är kontrollerat.
+on:
+  workflow_dispatch:
+    inputs:
+      vad:
+        description: "prov | rapporter | blankning"
+        default: prov
+      max:
+        description: "högsta antal kvotenheter"
+        default: "90"
+
+concurrency:
+  group: borsapi
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  kor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wilhelmjohn/insiderbot
+          token: ${{ secrets.DATA_PAT }}
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          path: _kod
+          persist-credentials: false
+      - run: cp _kod/borsapi_hamta.py .
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas requests
+      - name: Hämta
+        env:
+          BORSAPI_KEY: ${{ secrets.BORSAPI_KEY }}
+        run: python -u borsapi_hamta.py "${{ inputs.vad }}" --max "${{ inputs.max }}" || true
+      - name: Spara
+        run: |
+          git config user.name "insiderbot"
+          git config user.email "insiderbot@users.noreply.github.com"
+          git add -A borsapi borsapi_logg.txt 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "borsapi: ${{ inputs.vad }} $(TZ=Europe/Stockholm date +'%F %H:%M')"
+          for i in 1 2 3 4; do
+            if git pull --rebase -X theirs --autostash origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep $((RANDOM % 15 + 5))
+          done
+          exit 1
