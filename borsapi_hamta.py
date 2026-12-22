@@ -63,7 +63,8 @@ def bolag_i_ordning():
     k = k[k.ISIN.astype(str).str.match(r"^SE[A-Z0-9]{9}\d$") & (k["Karaktär"] == "Förvärv") & (k.Valuta == "SEK")
           & (pd.to_datetime(k.Transaktionsdatum, errors="coerce") >= "2021-01-01")]
     k["Belopp"] = pd.to_numeric(k.Belopp, errors="coerce")
-    return list(k.groupby("ISIN")["Belopp"].sum().sort_values(ascending=False).index)
+    k = k[k.Belopp.between(50_000, 1e9)]          # signalens tröskel; orimliga belopp (felregistrerad volym) bort
+    return list(k.groupby("ISIN").size().sort_values(ascending=False).index)   # flest köp först
 
 try:
     if a.vad == "prov":
