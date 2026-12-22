@@ -3,6 +3,8 @@
   python borsapi_hamta.py prov                  # kollar nyckeln och hämtar exempel för Volvo B (sandlåda, kostar ingen kvot)
   python borsapi_hamta.py rapporter [--max 90]  # kvartalsrapporter (RR+BR+KA sammanslagna per period) från 2019
   python borsapi_hamta.py blankning [--max 90]  # blankningspositioner (aktiva och historiska) per bolag
+  python borsapi_hamta.py dag                   # daglig blankning för hela marknaden: flödet (nya/ändrade positioner)
+                                                # och marknadslistan (summa per bolag), några få anrop per dag
 
 Bolagen tas ur insiderkop.csv (ISIN), i ordning efter hur mycket insiders köpt för sedan 2021, så att de bolag
 som betyder mest för backtesten hämtas först. Varje bolag sparas som rå JSON i borsapi/<typ>/<ISIN>.json och hämtas
@@ -24,7 +26,7 @@ LOGG = Path("borsapi_logg.txt")
 FRAN_AR = 2019
 
 ap = argparse.ArgumentParser()
-ap.add_argument("vad", choices=["prov", "rapporter", "blankning"])
+ap.add_argument("vad", choices=["prov", "rapporter", "blankning", "dag"])
 ap.add_argument("--max", type=int, default=90, help="högsta antal kvotenheter i den här körningen")
 a = ap.parse_args()
 
@@ -58,6 +60,70 @@ def skriv(typ, namn, data):
     p = UT / typ; p.mkdir(parents=True, exist_ok=True)
     (p / f"{namn}.json").write_text(json.dumps(data, ensure_ascii=False, indent=0), encoding="utf-8")
 
+def kvar():
+    try: return (hamta("/api/v1/test") or {}).get("usage", {}).get("remaining")
+    except Exception: return None
+
+def lista(d, *nycklar):
+    """Plockar ut en lista ur ett svar oavsett om den ligger direkt, under data eller under en kategori."""
+    if isinstance(d, list): return d
+    if not isinstance(d, dict): return []
+    for n in nycklar + ("data", "items", "results"):
+        v = d.get(n)
+        if isinstance(v, list): return v
+        if isinstance(v, dict):
+            for n2 in nycklar:
+                if isinstance(v.get(n2), list): return v[n2]
+    return []
+
+def dag():
+    import csv
+    fore = kvar()
+    idag = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    # 1) flödet: nya och ändrade positioner senaste 3 dagarna (överlapp skyddar mot missade körningar)
+    since = (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    f = hamta("/api/v1/feed", since=since, types="shorts", limit=100)
+    skriv("prov", "senaste_feed", f)
+    pos = lista(f, "shorts", "short_positions")
+    nya_ut = 0
+    per_bolag = {}
+    for x in pos:
+        isin = x.get("isin") or (x.get("company") or {}).get("isin")
+        if isin: per_bolag.setdefault(isin, []).append(x)
+    for isin, xs in per_bolag.items():
+        fil = UT / "blankning" / f"{isin}.json"
+        d = json.loads(fil.read_text(encoding="utf-8")) if fil.exists() else {"hamtad": None, "data": []}
+        ids = {y.get("id") for y in d["data"]}
+        for x in xs:
+            if x.get("id") not in ids: d["data"].append(x); nya_ut += 1
+        d["flode"] = idag
+        skriv("blankning", isin, d)
+    # 2) marknadslistan: summa blankning per bolag i dag
+    rader_t, off = [], 0
+    while True:
+        d = hamta("/api/v1/short-positions", limit=100, offset=off, min_percentage=0.5)
+        if off == 0: skriv("prov", "senaste_shortlista", d)
+        sid = lista(d, "companies")
+        for x in sid:
+            rader_t.append({"datum": idag, "isin": x.get("isin") or (x.get("company") or {}).get("isin"),
+                            "namn": x.get("name") or x.get("issuer_name") or (x.get("company") or {}).get("name"),
+                            "total": x.get("total_percentage", x.get("percentage")),
+                            "antal": x.get("position_count", x.get("holders"))})
+        off += len(sid)
+        if len(sid) < 100 or off > 2000: break
+    ut = UT / "blankning_totalt.csv"; ny = not ut.exists()
+    gamla = set()
+    if not ny:
+        gamla = {(r["datum"], r["isin"]) for r in csv.DictReader(ut.open(encoding="utf-8"))}
+    with ut.open("a", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=["datum", "isin", "namn", "total", "antal"])
+        if ny: w.writeheader()
+        for r in rader_t:
+            if (r["datum"], r["isin"]) not in gamla: w.writerow(r)
+    efter = kvar()
+    logg(f"flöde: {len(pos)} positioner ({nya_ut} nya, {len(per_bolag)} bolag); marknadslista: {len(rader_t)} bolag; "
+         f"kvot {fore} -> {efter}")
+
 def bolag_i_ordning():
     k = pd.read_csv("insiderkop.csv", low_memory=False, usecols=["ISIN", "Transaktionsdatum", "Karaktär", "Belopp", "Valuta"])
     k = k[k.ISIN.astype(str).str.match(r"^SE[A-Z0-9]{9}\d$") & (k["Karaktär"] == "Förvärv") & (k.Valuta == "SEK")
@@ -80,6 +146,9 @@ try:
             skriv("prov", namn, d)
             n = len(d.get("data", [])) if isinstance(d, dict) and isinstance(d.get("data"), list) else "?"
             logg(f"{namn}: {n} rader, nycklar {list(d.keys())[:12] if isinstance(d, dict) else type(d).__name__}")
+
+    elif a.vad == "dag":
+        dag()
 
     else:
         typ = a.vad

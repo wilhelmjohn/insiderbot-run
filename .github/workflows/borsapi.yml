@@ -1,12 +1,15 @@
 name: BörsAPI
 
 # Hämtar kvartalsrapporter och blankningshistorik från borsapi.se till datarepot (borsapi/, borsapi_logg.txt).
-# Kräver hemligheten BORSAPI_KEY. Startas för hand (workflow_dispatch) tills formatet är kontrollerat.
+# Kräver hemligheten BORSAPI_KEY. Schemat kör läget dag (daglig blankning för hela marknaden, några få anrop);
+# rapporter och blankning per bolag startas för hand.
 on:
+  schedule:
+    - cron: "20 17 * * 1-5"   # 18:20 vintertid, efter FI:s dagliga publicering
   workflow_dispatch:
     inputs:
       vad:
-        description: "prov | rapporter | blankning"
+        description: "prov | rapporter | blankning | dag"
         default: prov
       max:
         description: "högsta antal kvotenheter"
@@ -40,13 +43,13 @@ jobs:
       - name: Hämta
         env:
           BORSAPI_KEY: ${{ secrets.BORSAPI_KEY }}
-        run: python -u borsapi_hamta.py "${{ inputs.vad }}" --max "${{ inputs.max }}" || true
+        run: python -u borsapi_hamta.py "${{ inputs.vad || 'dag' }}" --max "${{ inputs.max || '90' }}" || true
       - name: Spara
         run: |
           git config user.name "insiderbot"
           git config user.email "insiderbot@users.noreply.github.com"
           git add -A borsapi borsapi_logg.txt 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "borsapi: ${{ inputs.vad }} $(TZ=Europe/Stockholm date +'%F %H:%M')"
+          git diff --cached --quiet || git commit -m "borsapi: ${{ inputs.vad || 'dag' }} $(TZ=Europe/Stockholm date +'%F %H:%M')"
           for i in 1 2 3 4; do
             if git pull --rebase -X theirs --autostash origin main && git push; then exit 0; fi
             git rebase --abort 2>/dev/null || true; sleep $((RANDOM % 15 + 5))
