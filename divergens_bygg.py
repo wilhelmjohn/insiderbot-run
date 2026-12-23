@@ -145,6 +145,11 @@ for _f in ("divergens_rapportdatum.csv", "rapport_manuell.csv"):
 rk = rk.drop_duplicates(["Ticker", "Datum"])
 RAPPORT_DAGAR = 14   # kalenderdagar framåt (ca 10 handelsdagar = affärens längd)
 bl = pd.read_csv(DATA + "blankning.csv")
+try:
+    import bolagsvarningar
+    BVARN = bolagsvarningar.las(DATA)
+except Exception as _e:
+    print("bolagsvarningar:", _e); BVARN = {}
 norm = lambda s: re.sub(r"[^a-z0-9]", "", re.sub(r"\(publ\.?\)|\bab\b|\baktiebolag(et)?\b|\bgroup\b|\bholding\b", "", str(s).lower()))
 bl_map = {norm(r.Emittent): r for r in bl.itertuples()}
 idag_ts0 = px.index[-1]
@@ -501,7 +506,9 @@ for t in univ:
     if ins.get("nara_botten"): flags.append((f"Insynsköp nära bottnen {ins['nara_botten']['n']} pers · {kr(ins['nara_botten']['kr'])} (info, ej krav)", "pos"))
     if ins["kop_n"]: flags.append((f"Insynsköp {ins['kop_n']} pers · {kr(ins['kop_kr'])}", "pos"))
     if ins["salj_n"]: flags.append((f"Insynssälj {ins['salj_n']} pers · {kr(ins['salj_kr'])}", "neg"))
-    if blank and blank["niva"] >= 3: flags.append((f"Blankad {blank['niva']:.1f} %".replace(".", ",") + (" ↑" if blank["f20"] > 0.2 else " ↓" if blank["f20"] < -0.2 else ""), "neu"))
+    if blank and blank["niva"] >= 2: flags.append((f"⚠ Blankad {blank['niva']:.1f} %".replace(".", ",") + (" ↑" if blank["f20"] > 0.2 else " ↓" if blank["f20"] < -0.2 else ""), "neg"))
+    for _v in BVARN.get(t, []):
+        if _v["kod"] != "blank": flags.append((f"⚠ {_v['text']}", "neg"))
     if rapport: flags.append((f"Rapport {pd.Timestamp(rapport):%-d/%-m}", "neg"))
     if rs is not None and rs < RS_GRANS: flags.append((f"Svagare än index {100*rs:.0f} p.e.".replace("-", "−"), "neg"))
     elif rs is not None and rs >= -0.01: flags.append(("Starkare än index", "pos"))

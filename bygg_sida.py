@@ -129,6 +129,11 @@ def data() -> dict:
     djp = json.loads((MAPP / "bev_djup.json").read_text(encoding="utf-8")) if (MAPP / "bev_djup.json").exists() else {}
     import kniv_historik
     kh = kniv_historik.las(MAPP)
+    try:
+        import bolagsvarningar
+        bvarn = bolagsvarningar.las(MAPP)
+    except Exception as e:
+        print("bolagsvarningar:", e); bvarn = {}
     rkd = json.loads((MAPP / "bev_riktkurs.json").read_text(encoding="utf-8")) if (MAPP / "bev_riktkurs.json").exists() else {}
     try:
         dd = bev_sf.las()
@@ -142,6 +147,7 @@ def data() -> dict:
             x["block"] = None
         x["djup"] = djp.get(x["ticker"])
         x["knivh"] = kh.get(x["ticker"]) if x["avd"] == "kniv" else None
+        x["varn"] = bvarn.get(x["ticker"] if "." in x["ticker"] else x["ticker"] + ".ST") or None
         e = rkd.get(x["ticker"]); tkr = x["ticker"] if "." in x["ticker"] else x["ticker"] + ".ST"
         kn = float(px[tkr].dropna().iloc[-1]) if tkr in px.columns and px[tkr].notna().any() else None
         x["rk"] = None if not e else dict(rk=e["rk"], antal=e["antal"], kalla=e["kalla"], nt=e["not"], kollad=e["kollad"], gammal=bool(e.get("gammal")), upp=None if (e["rk"] is None or not kn) else round((e["rk"] / kn - 1) * 100, 1))
