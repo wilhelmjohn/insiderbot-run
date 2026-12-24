@@ -130,7 +130,9 @@ def bolag_i_ordning():
           & (pd.to_datetime(k.Transaktionsdatum, errors="coerce") >= "2021-01-01")]
     k["Belopp"] = pd.to_numeric(k.Belopp, errors="coerce")
     k = k[k.Belopp.between(50_000, 1e9)]          # signalens tröskel; orimliga belopp (felregistrerad volym) bort
-    return list(k.groupby("ISIN").size().sort_values(ascending=False).index)   # flest köp först
+    ok = set(pd.read_csv("ticker_map.csv").query("Status == 'ok'").ISIN.dropna())   # bara bolag med kurser (går att backtesta)
+    n = k[k.ISIN.isin(ok)].groupby("ISIN").size().sort_values(ascending=False)       # flest köp först
+    return list(n.index)
 
 try:
     if a.vad == "prov":
