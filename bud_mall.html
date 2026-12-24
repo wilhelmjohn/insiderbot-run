@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budbevakaren</title>
+<meta name="claude:search" content="Bevakning av pågående uppköpsbud på svenska aktier: budpris mot aktuell kurs, spread, avkastning per år till utbetalning, nedsida om budet faller och marknadens sannolikhet. Liknar en merger arbitrage-tabell.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf8;--fg:#1d1b17;--mut:#6b665c;--line:#e2ddd2;--acc:#1f5f4a;--warn:#b4532a;--pos:#1f6f3f;--neg:#a63a2a;--chip:#ece7dc;--bar:#d8d2c4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15140f;--card:#1e1c17;--fg:#ebe6da;--mut:#a39d90;--line:#332f27;--acc:#5fb895;--warn:#e08a5e;--pos:#6cc48a;--neg:#e47b68;--chip:#2a2720;--bar:#3a362d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15140f;--card:#1e1c17;--fg:#ebe6da;--mut:#a39d90;--line:#332f27;--acc:#5fb895;--warn:#e08a5e;--pos:#6cc48a;--neg:#e47b68;--chip:#2a2720;--bar:#3a362d;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif;padding-inline:16px;padding-block:20px 40px}
+.wrap{max-width:860px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+.wrap>*{min-width:0}
+h1,h2{font-family:Newsreader,Georgia,serif;font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,38px);line-height:1.1}
+h2{font-size:21px}
+.lede{color:var(--mut);max-width:62ch;margin:6px 0 0}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px}
+.card.lage{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
+.top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.top .n{font-family:Newsreader,Georgia,serif;font-size:21px;font-weight:600}
+.top .b{color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;background:var(--chip);color:var(--mut)}
+.chip.g{background:var(--acc);color:var(--card)} .chip.w{color:var(--warn)}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:520px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nums div{border-top:2px solid var(--line);padding-top:6px;min-width:0}
+.nums .l{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.nums .v{font:500 20px/1.25 "IBM Plex Mono",monospace}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13.5px;color:var(--mut)}
+.meta b{color:var(--fg);font-weight:500}
+.bar{height:6px;border-radius:3px;background:var(--bar);position:relative;overflow:hidden;margin-top:4px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:3px}
+.txt{font-size:14px;margin:0;max-width:70ch}
+.txt span{color:var(--mut)}
+a{color:var(--acc)}
+details.old summary{cursor:pointer;color:var(--mut)}
+.hjalp{font-size:14px;color:var(--mut);display:grid;gap:6px}
+.hjalp b{color:var(--fg);font-weight:500}
+.foot{font-size:12.5px;color:var(--mut)}
+</style></head><body>
+<div class="wrap">
+  <header>
+    <h1>Budbevakaren</h1>
+    <p class="lede">Pågående uppköpsbud på svenska aktier: vad du får om budet går igenom, hur mycket det blir per år och vad som händer om det faller.</p>
+    <p class="foot" id="upd"></p>
+  </header>
+  <section id="aktiva" style="display:grid;gap:14px"></section>
+  <section id="gamla"></section>
+  <section class="hjalp">
+    <h2>Så läser du siffrorna</h2>
+    <div><b>Spread</b>: budpris delat med kursen, minus 1. Det du tjänar om budet fullföljs.</div>
+    <div><b>Per år</b>: spreaden omräknad till årstakt fram till väntad utbetalning. Kort tid ger hög årstakt även för liten spread.</div>
+    <div><b>Om budet faller</b>: kursen före budet jämfört med i dag. Det är risken du tar.</div>
+    <div><b>Marknadens tro</b>: hur stor del av vägen från kursen före budet till budpriset som kursen har gått. Ett grovt mått på hur säker marknaden är.</div>
+    <div><b>Läge</b> (grön markering): spread minst <span id="ls"></span> och minst <span id="la"></span> per år. Då kommer en notis, högst en gång i veckan per bolag.</div>
+  </section>
+  <p class="foot">Budpris, datum och villkor underhålls för hand och uppdateras varje vecka. Kurser från Yahoo, stängning föregående handelsdag. Det här är ingen köp- eller säljrekommendation.</p>
+</div>
+<script>
+const D=/*DATA*/null;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct=(x,d=1)=>x==null?"–":(x>0?"+":"")+(x*100).toFixed(d).replace(".",",")+" %";
+const kr=x=>x==null?"–":x.toFixed(x<2?3:2).replace(".",",");
+const cls=x=>x==null?"":x>0?"pos":x<0?"neg":"";
+const dat=s=>{if(!s)return"–";const[y,m,d]=s.split("-");return`${+d}/${+m}${y!==String(new Date().getFullYear())?" "+y:""}`};
+document.getElementById("upd").textContent="Uppdaterad "+D.uppdaterad;
+document.getElementById("ls").textContent=pct(D.lage_spread,0).replace("+","");
+document.getElementById("la").textContent=pct(D.lage_ar,0).replace("+","");
+function kort(r){
+  const st=r.styrelse==="rekommenderar"?'<span class="chip">styrelsen rekommenderar</span>':r.styrelse==="avråder"?'<span class="chip w">styrelsen avråder</span>':"";
+  const sann=r.sannolikhet==null?"":`<div><div class="l">Marknadens tro</div><div class="v">${Math.round(r.sannolikhet*100)} %</div><div class="bar"><i style="width:${Math.round(r.sannolikhet*100)}%"></i></div></div>`;
+  const kurs=r.kurs==null?'<span class="chip w">kurs saknas</span>':"";
+  const acc=r.dagar_accept==null?"":r.dagar_accept<0?"slut":`${r.dagar_accept} dagar kvar`;
+  return `<article class="card${r.lage?" lage":""}">
+    <div class="top"><span class="n">${esc(r.namn)}</span><span class="b">${esc(r.budgivare)}</span>
+      <span class="chip">${esc(r.typ)}</span>${st}${r.lage?'<span class="chip g">läge</span>':""}${kurs}</div>
+    <div class="nums">
+      <div><div class="l">Bud</div><div class="v">${kr(r.bud)}</div></div>
+      <div><div class="l">Kurs</div><div class="v">${kr(r.kurs)}</div></div>
+      <div><div class="l">Spread</div><div class="v ${cls(r.spread)}">${pct(r.spread)}</div></div>
+      <div><div class="l">Per år</div><div class="v ${cls(r.arlig)}">${pct(r.arlig,0)}</div></div>
+    </div>
+    <div class="nums">
+      <div><div class="l">Om budet faller</div><div class="v ${cls(r.nedsida)}">${pct(r.nedsida,0)}</div></div>
+      ${sann}
+    </div>
+    <div class="meta"><span>Acceptfrist <b>${r.accept_slut?dat(r.accept_start)+"–"+dat(r.accept_slut):"ej känd"}</b>${acc?" · "+acc:""}</span><span>Utbetalning ca <b>${dat(r.utbetalning)}</b></span><span>Bud lagt <b>${dat(r.annonserad)}</b></span></div>
+    <p class="txt"><span>Villkor:</span> ${esc(r.villkor)}</p>
+    <p class="txt"><span>Risk:</span> ${esc(r.risk)}</p>
+    ${r.kalla?`<p class="txt"><a href="${esc(r.kalla)}" target="_blank" rel="noopener">Källa</a></p>`:""}
+  </article>`}
+const akt=D.bud.filter(r=>r.status==="aktivt"), old=D.bud.filter(r=>r.status!=="aktivt");
+document.getElementById("aktiva").innerHTML=`<h2>Pågående bud (${akt.length})</h2>`+akt.map(kort).join("");
+if(old.length)document.getElementById("gamla").innerHTML=`<details class="old"><summary>Avslutade bud (${old.length})</summary><div style="display:grid;gap:14px;margin-top:12px">${old.map(r=>kort(r).replace('<span class="chip">'+esc(r.typ)+'</span>','<span class="chip">'+esc(r.status.replace("fullfoljt","fullföljt"))+'</span>')).join("")}</div></details>`;
+</script>
+</body></html>

@@ -1,0 +1,52 @@
+name: Budbevakaren
+
+# Följer pågående uppköpsbud (bud.json i datarepot, underhålls för hand och av den veckovisa Claude-uppgiften
+# "Budbevakaren: nya bud") mot dagens kurs. Skriver bud_status.json och bud.html och skickar notiser vid
+# nya bud, ändrade bud, läge (spread >= 3 % och >= 15 %/år) och när acceptfristen snart slutar.
+# Den schemalagda Claude-uppgiften "Småbolagsscreen sida" publicerar bud.html till artefakten efteråt.
+on:
+  schedule:
+    - cron: "50 16 * * 1-5"   # 17:50 vintertid, efter stängning
+  workflow_dispatch:
+
+concurrency:
+  group: bud
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  kor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wilhelmjohn/insiderbot
+          token: ${{ secrets.DATA_PAT }}
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          path: _kod
+          persist-credentials: false
+      - run: cp _kod/budbevakning.py _kod/bud_mall.html _kod/notis.py .
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install yfinance pandas requests
+      - name: Budbevakning
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          BUD_LANK: https://claude.ai/artifact/TncoyHgiXWvoPcEKv4VWJY
+        run: python -u budbevakning.py
+      - name: Spara
+        run: |
+          git config user.name "insiderbot"
+          git config user.email "insiderbot@users.noreply.github.com"
+          for f in bud_status.json bud.html bud_notis.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet || git commit -m "bud: bevakning $(TZ=Europe/Stockholm date +'%F %H:%M')"
+          for i in 1 2 3 4; do
+            if git pull --rebase -X theirs --autostash origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep $((RANDOM % 15 + 5))
+          done
+          exit 1
