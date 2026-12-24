@@ -143,8 +143,17 @@ try:
              {"period_type": "quarter", "merge": "true", "from_year": FRAN_AR, "limit": 100, "sort": "period", "order": "asc"}),
             ("volvo_blankning", "/api/v1/companies/VOLV-B/short-positions", {"limit": 100}),
             ("volvo_kalender", "/api/v1/companies/VOLV-B/calendar", {}),
+            ("volvo_agare", "/api/v1/companies/VOLV-B/owners", {}),
+            ("volvo_agare2", "/api/v1/companies/VOLV-B/ownership", {}),
+            ("volvo_agare3", "/api/v1/companies/VOLV-B/shareholders", {}),
+            ("volvo_insider", "/api/v1/companies/VOLV-B/insider-transactions", {}),
+            ("openapi", "/openapi.json", {}),
+            ("openapi2", "/api/v1/openapi.json", {}),
+            ("docs_api", "/api/docs", {}),
         ]:
-            d = hamta(sokvag, **p)
+            try: d = hamta(sokvag, **p)
+            except Exception as e: logg(f"{namn}: fel {str(e)[:150]}"); continue
+            if d is None: logg(f"{namn}: 404"); continue
             skriv("prov", namn, d)
             n = len(d.get("data", [])) if isinstance(d, dict) and isinstance(d.get("data"), list) else "?"
             logg(f"{namn}: {n} rader, nycklar {list(d.keys())[:12] if isinstance(d, dict) else type(d).__name__}")
