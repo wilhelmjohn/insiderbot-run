@@ -24,6 +24,7 @@ ap.add_argument("--prov", action="store_true")
 a = ap.parse_args()
 
 TOPP, KOSTNAD = 10, 0.005
+EXTRA_EVEBIT = 15   # utöver de 10 bästa: alla godkända med EV/EBIT högst 15 och positivt fritt kassaflöde (Wilhelm 2026-12-24)
 START = pd.Timestamp("2026-12-23")
 STATE = Path("smabolag_papper.json")
 NOTIS = Path("smabolag_notis.json")
@@ -73,7 +74,7 @@ near = O[O.mcap.between(0.6 * L.MCAP_MIN, 1.3 * L.MCAP_MAX) & (O.oms >= 0.5 * L.
 U = O[O.mcap.between(L.MCAP_MIN, L.MCAP_MAX) & (O.oms >= L.MINOMS) & (O.rev >= L.MINREV)]
 U = L.rangordna(U)
 ok = U[U.ok]
-topp = ok.head(TOPP)
+topp = pd.concat([ok.head(TOPP), ok[(ok.ev_ebit <= EXTRA_EVEBIT) & (ok.fcf_ev > 0)]]).drop_duplicates("tk")
 
 # ---------- papperet ----------
 st = json.loads(STATE.read_text()) if STATE.exists() else {"start": str(START.date()), "ombal": []}

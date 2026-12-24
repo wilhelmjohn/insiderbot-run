@@ -74,7 +74,7 @@ function render(){
   const last=D.kurva[D.kurva.length-1]||[null,1,1,1];
   const s=(last[1]-1)*100,a=(last[2]-1)*100,i=(last[3]-1)*100;
   app.append(el(`<header><div class="sub mono">Papperstest · data ${D.datum}</div><h1>Småbolagsscreen</h1>
-  <p class="lede">Tio billiga, lönsamma småbolag utan hård blankning eller svag senaste rapport, lika vikt, byts första handelsdagen varje månad. Följs på papper sedan ${D.start} mot alla småbolag i urvalet och OMXSPI. Ingen handel.</p></header>`));
+  <p class="lede">De tio billigaste lönsamma småbolagen utan hård blankning eller svag senaste rapport, plus alla andra godkända med EV/EBIT högst 15 och positivt fritt kassaflöde. Lika vikt, byts första handelsdagen varje månad. Följs på papper sedan ${D.start} mot alla småbolag i urvalet och OMXSPI. Ingen handel.</p></header>`));
   app.append(el(`<section class="stats">
     <div class="stat s"><div class="l">Strategin</div><div class="v ${cls(s)}">${pc(s)}</div></div>
     <div class="stat a"><div class="l">Alla småbolag</div><div class="v ${cls(a)}">${pc(a)}</div></div>
@@ -87,7 +87,7 @@ function render(){
   // innehav
   const rows=D.innehav.map(h=>`<tr class="pap"><td><span class="namn">${h.namn}</span> <span class="sub mono">${kort(h.tk)}</span>${h.kvar?'':'<span class="chip w">byts ut nästa gång</span>'}</td>
     <td class="n">${nf(h.in,2)}</td><td class="n">${nf(h.nu,2)}</td><td class="n ${cls(h.pct)}">${pc(h.pct)}</td><td class="n">${h.rang??'–'}</td><td class="mono">${h.nasta||'–'}</td></tr>`).join('');
-  app.append(el(`<section><h2>Papperets innehav</h2><p class="note">Köpta på papper ${D.ombal_senast} till stängningskurs. Rang = plats i dagens lista över godkända bolag; de tio första ingår.</p>
+  app.append(el(`<section><h2>Papperets innehav</h2><p class="note">Köpta på papper ${D.ombal_senast} till stängningskurs. Rang = plats i dagens lista över godkända bolag. De tio första ingår, och därutöver alla godkända med EV/EBIT högst 15 och positivt fritt kassaflöde.</p>
    <div class="card scroll"><table><thead><tr><th>Bolag</th><th class="n">Köpkurs</th><th class="n">Nu</th><th class="n">Sedan köp</th><th class="n">Rang</th><th>Nästa rapport</th></tr></thead><tbody>${rows}</tbody></table></div></section>`));
   // lista
   const lr=D.lista.map((r,k)=>{const f=[];if(!r.kval)f.push('<span class="chip">ej kvalitet</span>');if(r.blank>=2)f.push(`<span class="chip w">blankad ${nf(r.blank)} %</span>`);if(r.svag)f.push('<span class="chip w">svag rapport</span>');
@@ -112,6 +112,7 @@ function render(){
   app.append(el(`<section class="card"><h2>Regler och förbehåll</h2><ul class="rules">
    <li>Urval: svenska bolag med börsvärde 0,3–5 mdr, median omsättning minst 1 Mkr per dag, intäkter minst 50 Mkr senaste fyra kvartal, rapporter i SEK, inte banker, finansbolag eller fastighetsbolag.</li>
    <li>Billighet: EV/EBIT (lågt) och fritt kassaflöde mot företagsvärdet (högt). Kvalitet: rörelsevinst alla kvartal, nettoskuld högst 30 % av börsvärdet. Bort: blankning minst 2 % och svag senaste rapport.</li>
+   <li>Antal: de tio billigaste, plus alla andra godkända med EV/EBIT högst 15 och positivt fritt kassaflöde (i backtestet i snitt 10,5 bolag, högst 15; resultatet nästan detsamma som med exakt tio).</li>
    <li>Bara siffror som var publicerade vid varje datum. Byte första handelsdagen i månaden på stängningskurs, 0,5 % kostnad per bytt bolag.</li>
    <li>Backtest jan 2023–nov 2026: +8,4 % per år mot +1,2 % för alla småbolag och +6,7 % för OMXSPI, men inte statistiskt säkert (t ca 1) och känsligt för gränserna. Därför papperstest.</li>
    <li>Kurser justerade för utdelning. BörsAPI saknar ibland skuld eller kassaflöde för enskilda kvartal (antas då 0). Bolag som rapporterar i annan valuta ingår inte.</li>
