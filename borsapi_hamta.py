@@ -28,6 +28,7 @@ FRAN_AR = 2019
 ap = argparse.ArgumentParser()
 ap.add_argument("vad", choices=["prov", "rapporter", "blankning", "dag"])
 ap.add_argument("--max", type=int, default=90, help="högsta antal kvotenheter i den här körningen")
+ap.add_argument("--lista", default="", help="fil med ISIN (en per rad) som hämtas i den ordningen i stället för standardurvalet")
 a = ap.parse_args()
 
 rader = []
@@ -152,7 +153,9 @@ try:
     else:
         typ = a.vad
         enheter, klara, tomma = 0, 0, 0
-        for isin in bolag_i_ordning():
+        ordning = ([x.strip() for x in Path(a.lista).read_text().split() if x.strip()] if a.lista and Path(a.lista).exists()
+                   else bolag_i_ordning())
+        for isin in ordning:
             fil = UT / typ / f"{isin}.json"
             if fil.exists() and (typ == "blankning" or time.time() - fil.stat().st_mtime < 80 * 86400):
                 continue

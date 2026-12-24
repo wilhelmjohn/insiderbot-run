@@ -14,6 +14,9 @@ on:
       max:
         description: "högsta antal kvotenheter"
         default: "90"
+      lista:
+        description: "valfri fil i kodrepot med ISIN att hämta i ordning (t.ex. borsapi_smabolag.txt)"
+        default: ""
 
 concurrency:
   group: borsapi
@@ -36,14 +39,14 @@ jobs:
         with:
           path: _kod
           persist-credentials: false
-      - run: cp _kod/borsapi_hamta.py .
+      - run: cp _kod/borsapi_hamta.py _kod/borsapi_*.txt .
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pandas requests
       - name: Hämta
         env:
           BORSAPI_KEY: ${{ secrets.BORSAPI_KEY }}
-        run: python -u borsapi_hamta.py "${{ inputs.vad || 'dag' }}" --max "${{ inputs.max || '90' }}" || true
+        run: python -u borsapi_hamta.py "${{ inputs.vad || 'dag' }}" --max "${{ inputs.max || '90' }}" ${{ inputs.lista && format('--lista {0}', inputs.lista) || '' }} || true
       - name: Spara
         run: |
           git config user.name "insiderbot"
