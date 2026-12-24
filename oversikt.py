@@ -90,18 +90,6 @@ if f:
             uppdaterad=f.get("kursdag"), lank=LANK["divergens"])
         kumulativ(f"Divergens {n}", n, [(s["utfall"]["slutdag"], s["utfall"].get("kr") or 0) for s in st if s["utfall"].get("slutdag")])
 
-# --- Divergens egna affärer ---
-P = DM.get("portfolj")
-if P:
-    af = P.get("affarer", [])
-    op = [x for x in af if not x.get("stangd")]
-    st = [x for x in af if x.get("stangd")]
-    rad(id="div_egna", tracker="Divergens · egna affärer", typ="riktiga", start=P.get("start"), affarer=len(af),
-        stangda=len(st), vinnare=sum(1 for x in st if (x.get("real", 0) + x.get("oreal", 0)) > 0),
-        res_kr=round(P.get("real", 0) + P.get("oreal", 0)), oppna=len(op),
-        lage=f"Dina köp på Nordnet. Realiserat {P.get('real', 0):+.0f} kr, orealiserat {P.get('oreal', 0):+.0f} kr",
-        uppdaterad=DM.get("kursdag"), lank=LANK["divergens"])
-
 # --- Rasbevakning ---
 rf = R / "ras.html"
 if rf.exists():
