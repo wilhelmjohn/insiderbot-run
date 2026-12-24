@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Småbolagsscreen</title>
+<meta name="claude:search" content="Papperstest av en screen för felprisade svenska småbolag: tio billiga, lönsamma bolag följs mot alla småbolag och OMXSPI. Sidan visar utvecklingskurva, innehav, dagens rangordning med nyckeltal och djupanalyser per bolag. Liknar en fondfaktasida eller aktiescreener.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf8;--fg:#1d1b17;--mut:#6b665c;--line:#e2ddd2;--acc:#1f5f4a;--acc2:#b4532a;--idx:#7a7468;--pos:#1f6f3f;--neg:#a63a2a;--chip:#ece7dc}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15140f;--card:#1e1c17;--fg:#ebe6da;--mut:#a39d90;--line:#332f27;--acc:#5fb895;--acc2:#e08a5e;--idx:#9a9486;--pos:#6cc48a;--neg:#e47b68;--chip:#2a2720;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15140f;--card:#1e1c17;--fg:#ebe6da;--mut:#a39d90;--line:#332f27;--acc:#5fb895;--acc2:#e08a5e;--idx:#9a9486;--pos:#6cc48a;--neg:#e47b68;--chip:#2a2720;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif;padding-inline:16px;padding-block:20px 40px}
+.wrap{max-width:980px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.wrap>*{min-width:0}
+h1,h2{font-family:Newsreader,Georgia,serif;font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1}
+h2{font-size:22px;margin-bottom:10px}
+.lede{color:var(--mut);max-width:65ch;margin:6px 0 0}
+.mono,td.n,th.n{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.stats{display:flex;flex-wrap:wrap;gap:12px}
+.stat{flex:1 1 150px;min-width:0;border-top:3px solid var(--line);padding-top:8px}
+.stat .l{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.stat .v{font:500 26px/1.2 "IBM Plex Mono",monospace}
+.stat.s{border-color:var(--acc)} .stat.a{border-color:var(--acc2)} .stat.i{border-color:var(--idx)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);font-weight:500;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right}
+tr.pap td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+.chip{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:99px;background:var(--chip);color:var(--mut);margin-left:4px}
+.chip.w{color:var(--neg)}
+.namn{font-weight:500}
+.sub{font-size:12px;color:var(--mut)}
+details{border-top:1px solid var(--line);padding:10px 0}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+summary::-webkit-details-marker{display:none}
+summary .t{font-family:Newsreader,Georgia,serif;font-size:18px;font-weight:600}
+summary .r{color:var(--mut);font-size:14px;flex:1 1 300px;min-width:0}
+.an{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 22px;margin-top:10px}
+.an div{min-width:0}
+.an h4{margin:0 0 2px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:500}
+.an p{margin:0;max-width:65ch}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
+svg text{font:11px "IBM Plex Mono",monospace;fill:var(--mut)}
+.note{font-size:13px;color:var(--mut);max-width:70ch}
+ul.rules{margin:0;padding-left:18px;max-width:70ch} ul.rules li{margin:3px 0}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:12px "IBM Plex Mono",monospace;display:none;white-space:nowrap}
+</style>
+
+</head><body>
+<div class="wrap" id="app"></div>
+<script>
+const D=/*DATA*/null;
+const $=s=>document.querySelector(s);
+const pc=(x,d=1)=>x==null?'–':(x>0?'+':'')+x.toFixed(d).replace('.',',')+' %';
+const nf=(x,d=1)=>x==null?'–':x.toFixed(d).replace('.',',');
+const cls=x=>x==null?'':x>0?'pos':x<0?'neg':'';
+const kort=t=>t.replace('.ST','');
+function el(h){const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild}
+function render(){
+  const app=$('#app');
+  if(!D){app.textContent='Ingen data.';return}
+  const last=D.kurva[D.kurva.length-1]||[null,1,1,1];
+  const s=(last[1]-1)*100,a=(last[2]-1)*100,i=(last[3]-1)*100;
+  app.append(el(`<header><div class="sub mono">Papperstest · data ${D.datum}</div><h1>Småbolagsscreen</h1>
+  <p class="lede">Tio billiga, lönsamma småbolag utan hård blankning eller svag senaste rapport, lika vikt, byts första handelsdagen varje månad. Följs på papper sedan ${D.start} mot alla småbolag i urvalet och OMXSPI. Ingen handel.</p></header>`));
+  app.append(el(`<section class="stats">
+    <div class="stat s"><div class="l">Strategin</div><div class="v ${cls(s)}">${pc(s)}</div></div>
+    <div class="stat a"><div class="l">Alla småbolag</div><div class="v ${cls(a)}">${pc(a)}</div></div>
+    <div class="stat i"><div class="l">OMXSPI</div><div class="v ${cls(i)}">${pc(i)}</div></div>
+    <div class="stat"><div class="l">Nästa byte</div><div class="v" style="font-size:16px;padding-top:6px">${D.nasta_ombal}</div></div></section>`));
+  // graf
+  const sec=el(`<section class="card"><h2>Utveckling sedan start</h2><div id="g" style="position:relative"></div>
+   <div class="legend"><span><i style="background:var(--acc)"></i>Strategin (efter 0,5 % kostnad per byte)</span><span><i style="background:var(--acc2)"></i>Alla småbolag</span><span><i style="background:var(--idx)"></i>OMXSPI</span></div></section>`);
+  app.append(sec); graf($('#g'));
+  // innehav
+  const rows=D.innehav.map(h=>`<tr class="pap"><td><span class="namn">${h.namn}</span> <span class="sub mono">${kort(h.tk)}</span>${h.kvar?'':'<span class="chip w">byts ut nästa gång</span>'}</td>
+    <td class="n">${nf(h.in,2)}</td><td class="n">${nf(h.nu,2)}</td><td class="n ${cls(h.pct)}">${pc(h.pct)}</td><td class="n">${h.rang??'–'}</td><td class="mono">${h.nasta||'–'}</td></tr>`).join('');
+  app.append(el(`<section><h2>Papperets innehav</h2><p class="note">Köpta på papper ${D.ombal_senast} till stängningskurs. Rang = plats i dagens lista över godkända bolag; de tio första ingår.</p>
+   <div class="card scroll"><table><thead><tr><th>Bolag</th><th class="n">Köpkurs</th><th class="n">Nu</th><th class="n">Sedan köp</th><th class="n">Rang</th><th>Nästa rapport</th></tr></thead><tbody>${rows}</tbody></table></div></section>`));
+  // lista
+  const lr=D.lista.map((r,k)=>{const f=[];if(!r.kval)f.push('<span class="chip">ej kvalitet</span>');if(r.blank>=2)f.push(`<span class="chip w">blankad ${nf(r.blank)} %</span>`);if(r.svag)f.push('<span class="chip w">svag rapport</span>');
+   return `<tr class="${r.papper?'pap':''}"><td><span class="namn">${r.namn}</span> <span class="sub mono">${kort(r.tk)}</span>${f.join('')}<div class="sub">${r.bransch||''}</div></td>
+   <td class="n">${nf(r.mcap,2)}</td><td class="n">${nf(r.ev_ebit)}</td><td class="n">${nf(r.fcf_ev)} %</td><td class="n">${nf(r.marg)} %</td><td class="n">${r.nd}</td><td class="n">${nf(r.oms)}</td><td class="mono">${r.senaste}</td><td class="mono">${r.nasta||'–'}</td></tr>`}).join('');
+  app.append(el(`<section><h2>Dagens rangordning</h2><p class="note">${D.antal_urval} bolag i urvalet, ${D.antal_ok} godkända. Godkända först, sorterade efter billighet (EV/EBIT och fritt kassaflöde mot företagsvärdet). Grön kant = i papperet. Nyckeltal på de fyra senaste kvartalen ur BörsAPI.</p>
+   <div class="card scroll"><table><thead><tr><th>Bolag</th><th class="n">Börsvärde mdr</th><th class="n">EV/EBIT</th><th class="n">FCF/EV</th><th class="n">Marginal</th><th class="n">Nettoskuld Mkr</th><th class="n">Oms Mkr/d</th><th>Senaste kv</th><th>Nästa rapport</th></tr></thead><tbody>${lr}</tbody></table></div></section>`));
+  // analyser
+  const ids=D.innehav.map(h=>h.tk);
+  const an=ids.map(tk=>{const x=D.analys[tk];const h=D.innehav.find(z=>z.tk==tk);
+    if(!x)return `<details><summary><span class="t">${h.namn}</span><span class="r">Ingen djupanalys än.</span></summary></details>`;
+    const f=(k,l)=>x[k]?`<div><h4>${l}</h4><p>${x[k]}</p></div>`:'';
+    return `<details><summary><span class="t">${h.namn}</span><span class="r">${x.rubrik}</span></summary>
+    <div class="an">${f('varfor','Varför billig')}${f('kursen','Syns det i kursen')}${f('positivt','Det som talar för')}${f('risker','Risker')}${f('scenarier','Scenarier')}${f('nasta','Nästa händelse')}${f('data','Om siffrorna')}</div>
+    <p class="sub" style="margin-top:8px">Analys ${x.datum}. Ingen köp- eller säljrekommendation.</p></details>`}).join('');
+  app.append(el(`<section><h2>Djupanalyser</h2><div>${an}</div></section>`));
+  // regler
+  app.append(el(`<section class="card"><h2>Regler och förbehåll</h2><ul class="rules">
+   <li>Urval: svenska bolag med börsvärde 0,3–5 mdr, median omsättning minst 1 Mkr per dag, intäkter minst 50 Mkr senaste fyra kvartal, rapporter i SEK, inte banker, finansbolag eller fastighetsbolag.</li>
+   <li>Billighet: EV/EBIT (lågt) och fritt kassaflöde mot företagsvärdet (högt). Kvalitet: rörelsevinst alla kvartal, nettoskuld högst 30 % av börsvärdet. Bort: blankning minst 2 % och svag senaste rapport.</li>
+   <li>Bara siffror som var publicerade vid varje datum. Byte första handelsdagen i månaden på stängningskurs, 0,5 % kostnad per bytt bolag.</li>
+   <li>Backtest jan 2023–nov 2026: +8,4 % per år mot +1,2 % för alla småbolag och +6,7 % för OMXSPI, men inte statistiskt säkert (t ca 1) och känsligt för gränserna. Därför papperstest.</li>
+   <li>Kurser justerade för utdelning. BörsAPI saknar ibland skuld eller kassaflöde för enskilda kvartal (antas då 0). Bolag som rapporterar i annan valuta ingår inte.</li>
+  </ul><p class="note">Det här är ingen köp- eller säljrekommendation.</p></section>`));
+  app.append(el(`<footer class="note">Källor: BörsAPI (rapporter, blankning), Yahoo Finance (kurser, sektor, rapportdatum), Finansinspektionen (insynshandel). Byten: ${D.ombal.map(o=>o.datum).join(', ')}.</footer>`));
+}
+function graf(box){
+  const K=D.kurva.filter(r=>r[1]!=null);
+  const W=Math.max(320,box.clientWidth||640),H=220,p={l:44,r:10,t:10,b:24};
+  if(K.length<2){box.innerHTML='<p class="note">Kurvan visas när papperet har mer än en dags historik.</p>';return}
+  const vals=K.flatMap(r=>[r[1],r[2],r[3]]).filter(v=>v!=null);
+  let lo=Math.min(...vals,1),hi=Math.max(...vals,1);const pad=(hi-lo)*.1||.01;lo-=pad;hi+=pad;
+  const x=i=>p.l+i*(W-p.l-p.r)/(K.length-1),y=v=>p.t+(hi-v)*(H-p.t-p.b)/(hi-lo);
+  const line=(j,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${K.map((r,i)=>r[j]==null?'':x(i)+','+y(r[j])).join(' ')}"/>`;
+  const ticks=[];const st=(hi-lo)/4;for(let k=0;k<=4;k++){const v=lo+k*st;ticks.push(`<line x1="${p.l}" x2="${W-p.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${p.l-6}" y="${y(v)+4}" text-anchor="end">${((v-1)*100).toFixed(1)}%</text>`)}
+  box.innerHTML=`<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Utveckling">${ticks.join('')}
+   <text x="${p.l}" y="${H-6}">${K[0][0]}</text><text x="${W-p.r}" y="${H-6}" text-anchor="end">${K[K.length-1][0]}</text>
+   ${line(3,'var(--idx)')}${line(2,'var(--acc2)')}${line(1,'var(--acc)')}<line id="cx" y1="${p.t}" y2="${H-p.b}" stroke="var(--mut)" stroke-dasharray="3 3" visibility="hidden"/></svg><div class="tip" id="tp"></div>`;
+  const svg=box.querySelector('svg'),tp=box.querySelector('#tp'),cx=box.querySelector('#cx');
+  svg.addEventListener('pointermove',e=>{const r=svg.getBoundingClientRect();const X=(e.clientX-r.left)*W/r.width;
+    const i=Math.max(0,Math.min(K.length-1,Math.round((X-p.l)/((W-p.l-p.r)/(K.length-1)))));const k=K[i];
+    cx.setAttribute('x1',x(i));cx.setAttribute('x2',x(i));cx.setAttribute('visibility','visible');
+    tp.style.display='block';tp.innerHTML=`${k[0]}<br>Strategin ${pc((k[1]-1)*100)}<br>Alla ${pc((k[2]-1)*100)}<br>OMXSPI ${pc(k[3]==null?null:(k[3]-1)*100)}`;
+    tp.style.left=Math.min(r.width-150,(x(i)*r.width/W)+8)+'px';tp.style.top='8px'});
+  svg.addEventListener('pointerleave',()=>{tp.style.display='none';cx.setAttribute('visibility','hidden')});
+}
+render();
+</script>
+</body></html>

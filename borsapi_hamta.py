@@ -26,7 +26,7 @@ LOGG = Path("borsapi_logg.txt")
 FRAN_AR = 2019
 
 ap = argparse.ArgumentParser()
-ap.add_argument("vad", choices=["prov", "rapporter", "blankning", "dag"])
+ap.add_argument("vad", choices=["prov", "rapporter", "blankning", "dag", "uppdatera"])
 ap.add_argument("--max", type=int, default=90, help="högsta antal kvotenheter i den här körningen")
 ap.add_argument("--lista", default="", help="fil med ISIN (en per rad) som hämtas i den ordningen i stället för standardurvalet")
 a = ap.parse_args()
@@ -160,6 +160,39 @@ try:
 
     elif a.vad == "dag":
         dag()
+
+    elif a.vad == "uppdatera":
+        # Håller rapporterna färska för bolagen i --lista (småbolagsscreenens universum): hämtar bara senaste två åren
+        # och slår ihop per period, för bolag där senaste kvartalet slutade för minst 100 dagar sedan (ett nytt kvartal
+        # är troligen publicerat) och filen hämtades för minst 6 dagar sedan. Bolag utan fil hämtas helt.
+        import pandas as _pd
+        idag = datetime.now(timezone.utc)
+        enheter = klara = nya = 0
+        for isin in [x.strip() for x in Path(a.lista).read_text().split() if x.strip()]:
+            if enheter >= a.max: break
+            fil = UT / "rapporter" / f"{isin}.json"
+            gam = json.loads(fil.read_text()) if fil.exists() else {"hamtad": "2000-01-01T00:00:00+00:00", "data": []}
+            per = sorted(r.get("period", "") for r in gam["data"] if str(r.get("period", ""))[4:6] == "-Q")
+            if per:
+                ar, q = int(per[-1][:4]), int(per[-1][-1])
+                slut = _pd.Timestamp(f"{ar}-{q*3:02d}-01", tz="UTC") + _pd.offsets.MonthEnd(0)
+                if (idag - slut).days < 100: continue
+            if (idag - datetime.fromisoformat(gam["hamtad"])).days < 6: continue
+            fran = idag.year - 1 if per else FRAN_AR
+            rows, off = [], 0
+            while True:
+                d = hamta(f"/api/v1/companies/{isin}/reports", period_type="quarter", merge="true",
+                          from_year=fran, limit=100, offset=off, sort="period", order="asc")
+                sid = (d or {}).get("data", []) or []
+                rows += sid; enheter += max(1, len(sid)); off += len(sid)
+                if len(sid) < 100 or off >= (d or {}).get("total", 0): break
+            ny = {r.get("period"): r for r in gam["data"]}
+            fore = len(ny)
+            for r in rows: ny[r.get("period")] = r
+            nya += len(ny) - fore
+            skriv("rapporter", isin, {"hamtad": idag.isoformat(), "data": sorted(ny.values(), key=lambda r: str(r.get("period")))})
+            klara += 1
+        logg(f"{klara} bolag kollade, {nya} nya kvartal, ca {enheter} kvotenheter")
 
     else:
         typ = a.vad

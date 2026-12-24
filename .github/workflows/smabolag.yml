@@ -1,0 +1,64 @@
+name: Småbolagsscreen
+
+# Papperstest av felprisade småbolag (smabolag_papper.py, regler i smabolag_lib.py).
+# 1) Håller rapporterna färska för universumet (borsapi_hamta.py uppdatera, bara bolag med troligen nytt kvartal).
+# 2) Rangordnar, ombalanserar papperet första körningen varje månad och skriver smabolag.json/.html.
+# Den schemalagda Claude-uppgiften "Småbolagsscreen sida" publicerar smabolag.html till artefakten efteråt.
+on:
+  schedule:
+    - cron: "35 19 * * 1-5"   # 20:35 vintertid, efter kvällens kursuppdatering
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "högsta antal BörsAPI-enheter för rapportuppdateringen"
+        default: "400"
+
+concurrency:
+  group: borsapi
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  kor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wilhelmjohn/insiderbot
+          token: ${{ secrets.DATA_PAT }}
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          path: _kod
+          persist-credentials: false
+      - run: cp _kod/borsapi_hamta.py _kod/smabolag_lib.py _kod/smabolag_papper.py _kod/smabolag_mall.html _kod/notis.py .
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy requests
+      - name: Uppdatera rapporter
+        env:
+          BORSAPI_KEY: ${{ secrets.BORSAPI_KEY }}
+        run: |
+          if [ -f smabolag_universum.txt ]; then
+            python -u borsapi_hamta.py uppdatera --lista smabolag_universum.txt --max "${{ inputs.max || '400' }}" || true
+          fi
+      - name: Papperstest
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SMABOLAG_LANK: https://claude.ai/artifact/YSgekaMdBDbBXEfz3qC1gh
+        run: python -u smabolag_papper.py
+      - name: Spara
+        run: |
+          git config user.name "insiderbot"
+          git config user.email "insiderbot@users.noreply.github.com"
+          git add -A borsapi borsapi_logg.txt 2>/dev/null || true
+          for f in smabolag.json smabolag.html smabolag_papper.json smabolag_universum.txt smabolag_notis.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet || git commit -m "smabolag: papperstest $(TZ=Europe/Stockholm date +'%F %H:%M')"
+          for i in 1 2 3 4; do
+            if git pull --rebase -X theirs --autostash origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep $((RANDOM % 15 + 5))
+          done
+          exit 1
