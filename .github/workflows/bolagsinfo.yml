@@ -1,0 +1,52 @@
+name: Bolagsinfo
+
+# Sektor/bransch (Yahoo) och nästa rapportdatum (Yahoo, BörsAPI:s kalender där Yahoo saknar) -> bolagsinfo.csv.
+on:
+  schedule:
+    - cron: "17 4 * * 0"   # söndagar
+  workflow_dispatch:
+    inputs:
+      max_borsapi:
+        description: "högsta antal BörsAPI-anrop"
+        default: "600"
+
+concurrency:
+  group: borsapi
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  kor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wilhelmjohn/insiderbot
+          token: ${{ secrets.DATA_PAT }}
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          path: _kod
+          persist-credentials: false
+      - run: cp _kod/bolagsinfo_hamta.py .
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas requests yfinance
+      - name: Hämta
+        env:
+          BORSAPI_KEY: ${{ secrets.BORSAPI_KEY }}
+        run: python -u bolagsinfo_hamta.py --max-borsapi "${{ inputs.max_borsapi || '600' }}" || true
+      - name: Spara
+        run: |
+          git config user.name "insiderbot"
+          git config user.email "insiderbot@users.noreply.github.com"
+          git add -A bolagsinfo.csv borsapi/kalender borsapi_logg.txt 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "bolagsinfo $(TZ=Europe/Stockholm date +'%F %H:%M')"
+          for i in 1 2 3 4; do
+            if git pull --rebase -X theirs --autostash origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep $((RANDOM % 15 + 5))
+          done
+          exit 1
