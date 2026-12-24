@@ -145,6 +145,81 @@ for h in sist["innehav"]:
     kurser_inn[h["tk"]] = [[str(d.date()), round(float(v), 3), None if pd.isna(m200.get(d)) else round(float(m200[d]), 3)]
                            for d, v in s1.items()]
 
+# ---------- fördjupning per innehav ----------
+analys_pre = json.loads(Path("smabolag_analys.json").read_text()) if Path("smabolag_analys.json").exists() else {}
+ih = pd.read_csv("insiderhandel.csv", low_memory=False) if Path("insiderhandel.csv").exists() else pd.DataFrame()
+if len(ih):
+    ih["Publiceringsdatum"] = pd.to_datetime(ih.Publiceringsdatum, errors="coerce")
+    ih = ih[ih.Karaktär.isin(["Förvärv", "Avyttring"]) & (ih.Instrumenttyp == "Aktie") & (ih.Publiceringsdatum > t - pd.Timedelta(days=365))]
+    ih["Belopp"] = pd.to_numeric(ih.Volym, errors="coerce") * pd.to_numeric(ih.Pris, errors="coerce")
+fordj = {}
+for h in sist["innehav"]:
+    tk = h["tk"]; rr = U[U.tk == tk]
+    isin = rr["isin"].iloc[0] if len(rr) else next((i for i, x in isin2t.items() if x == tk), None)
+    g = R[R["isin"] == isin].sort_values("qn") if isin else R.iloc[:0]
+    def mk(x): return None if pd.isna(x) else round(float(x) / 1e6, 1)
+    kv = []
+    for r in g[g.ar >= 2022].itertuples():
+        nd_ = sum(0 if pd.isna(v) else v for v in [r.short_term_debt, r.long_term_debt]) - (0 if pd.isna(r.cash_and_equivalents) else r.cash_and_equivalents)
+        kv.append({"p": r.period, "oms": mk(r.revenue), "ebit": mk(r.operating_income),
+                   "marg": None if not r.revenue or pd.isna(r.operating_income) else round(r.operating_income / r.revenue * 100, 1),
+                   "fcf": mk(r.free_cash_flow), "nd": mk(nd_), "kassa": mk(r.cash_and_equivalents)})
+    # egen värderingshistorik: EV/EBIT vid varje rapportdatum (bara siffror kända då)
+    evh = []
+    if tk in P:
+        sp_ = P[tk].dropna()
+        for r in g.itertuples():
+            d = r.kand
+            if pd.isna(d) or d < pd.Timestamp("2022-09-01") or d > t: continue
+            s_ = sp_.loc[:d]
+            if s_.empty: continue
+            o = L.observation(g[g.kand <= d], d, s_.iloc[-1], np.nan, splitf(tk, r.pslut))
+            if o and o["ebit"] > 0: evh.append([str(d.date()), round(o["ev"] / o["ebit"], 1)])
+    # jämförbara: samma Yahoo-sektor i urvalet (eller samma bransch om finns)
+    sek = info(tk, "sektor"); br = info(tk, "bransch")
+    A = O[O.tk != tk].copy()
+    A["ev_ebit"] = np.where(A.ebit > 0, A.ev / A.ebit, np.nan)
+    A["br"] = A.tk.map(lambda x: info(x, "bransch")); A["sek"] = A.tk.map(lambda x: info(x, "sektor"))
+    egna = (analys_pre.get(tk) or {}).get("jamfor") or []
+    jf = A[A.tk.isin(egna)] if egna else A[A.br == br]
+    if not egna and len(jf) < 3: jf = pd.concat([jf, A[(A.sek == sek) & (A.br != br) & A.mcap.between(1e8, 2e10)]])
+    jf = jf.drop_duplicates("namn")
+    jf = jf.assign(samma=(jf.tk.isin(egna)) if egna else (jf.br == br)).sort_values(["samma", "mcap"], ascending=[False, False]).head(8)
+    peers = [{"tk": r.tk, "namn": r.namn, "ev_ebit": None if pd.isna(r.ev_ebit) else round(r.ev_ebit, 1),
+              "marg": None if pd.isna(r.marginal) else round(r.marginal * 100, 1), "mcap": round(r.mcap / 1e9, 2),
+              "br": r.br} for r in jf.itertuples()]
+    nsamma = int(jf.samma.sum())
+    pv = [x["ev_ebit"] for x, sm in zip(peers, jf.samma) if (sm or nsamma < 2) and x["ev_ebit"] is not None and 0 < x["ev_ebit"] < 60]
+    sekt_med = float(np.median(pv)) if pv else np.nan
+    # insyn senaste 12 mån
+    ins = []
+    if len(ih) and isin:
+        x = ih[ih.ISIN == isin].copy()
+        x["namn"] = x["Person i ledande ställning"].astype(str); x["d"] = x.Publiceringsdatum.dt.date.astype(str)
+        x = x.groupby(["d", "namn", "Befattning", "Karaktär"], as_index=False).agg(kr=("Belopp", "sum"), pris=("Pris", "mean"))
+        for r in x.sort_values("d", ascending=False).itertuples():
+            ins.append({"d": r.d, "namn": r.namn.title(), "roll": str(r.Befattning).replace("\xa0", " ")[:40],
+                        "typ": "köp" if r.Karaktär == "Förvärv" else "sälj", "kr": None if pd.isna(r.kr) else round(r.kr),
+                        "pris": None if pd.isna(r.pris) else round(float(r.pris), 2)})
+    insk = sum(i["kr"] or 0 for i in ins if i["typ"] == "köp"); inss = sum(i["kr"] or 0 for i in ins if i["typ"] == "sälj")
+    # blankning: total per månadsslut senaste två åren och nuvarande innehavare
+    bl, nu_bl = [], []
+    b = BG.get(isin)
+    if b is not None:
+        for d in pd.date_range(t - pd.Timedelta(days=730), t, freq="ME").append(pd.DatetimeIndex([t])):
+            bl.append([str(d.date()), round(L.blankat(BG, isin, d), 2)])
+        sb = b[b.datum <= t].groupby("holder").agg(pct=("pct", "last"), datum=("datum", "last"))
+        nu_bl = [{"namn": k, "pct": round(v.pct, 2), "d": str(v.datum.date())} for k, v in sb[sb.pct >= 0.5].sort_values("pct", ascending=False).iterrows()]
+    sist_r = g.iloc[-1] if len(g) else None
+    fordj[tk] = {"kv": kv[-20:], "evhist": evh, "peers": peers, "sektor": sek, "bransch": br,
+                 "jf_median": None if pd.isna(sekt_med) else round(float(sekt_med), 1),
+                 "insyn": ins[:15], "insyn_kop": round(insk), "insyn_salj": round(inss), "blank": bl, "blank_nu": nu_bl,
+                 "bas": {"pris": round(float(rr.pris.iloc[0]), 2) if len(rr) else None,
+                         "aktier": None if sist_r is None or pd.isna(sist_r.shares_outstanding) else float(sist_r.shares_outstanding) * splitf(tk, sist_r.pslut),
+                         "nd_mkr": round(float(rr.nd.iloc[0]) / 1e6, 1) if len(rr) else None,
+                         "ebit_ttm": round(float(rr.ebit.iloc[0]) / 1e6, 1) if len(rr) else None,
+                         "ev_ebit": None if not len(rr) or pd.isna(rr.ev_ebit.iloc[0]) else round(float(rr.ev_ebit.iloc[0]), 1)}}
+
 analys = json.loads(Path("smabolag_analys.json").read_text()) if Path("smabolag_analys.json").exists() else {}
 manad = (t + pd.offsets.MonthBegin(1)).date()
 data = {
@@ -154,7 +229,7 @@ data = {
                None if pd.isna(r.omxspi) else round(r.omxspi, 5)] for d, r in K.iterrows()],
     "innehav": innehav, "lista": [rad(r) for r in U.head(25).itertuples()],
     "ombal": [{"datum": o["datum"], "in": o.get("in", []), "ut": o.get("ut", [])} for o in ombal],
-    "analys": analys, "kurser": kurser_inn,
+    "analys": analys, "kurser": kurser_inn, "fordj": fordj,
 }
 Path("smabolag.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
 mall = Path("smabolag_mall.html").read_text(encoding="utf-8")

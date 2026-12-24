@@ -49,6 +49,12 @@ summary .r{color:var(--mut);font-size:14px;flex:1 1 300px;min-width:0}
 svg text{font:11px "IBM Plex Mono",monospace;fill:var(--mut)}
 .note{font-size:13px;color:var(--mut);max-width:70ch}
 ul.rules{margin:0;padding-left:18px;max-width:70ch} ul.rules li{margin:3px 0}
+.fh{font:600 13px/1.3 "IBM Plex Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 0 6px;border-top:1px solid var(--line);padding-top:12px}
+table.kt{font-size:13px} table.kt td,table.kt th{padding:5px 8px}
+.vk{display:flex;flex-wrap:wrap;gap:10px 28px;margin:4px 0 8px}.vk div{display:grid}.vk .l{font-size:12px;color:var(--mut)}.vk b{font-size:20px;font-weight:500}
+.tv{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 24px}.tv>*{min-width:0}
+ul.li{margin:0;padding-left:18px}ul.li li{margin:4px 0;max-width:65ch}
+svg.sp{vertical-align:middle;margin-right:6px;max-width:100%}
 .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:12px "IBM Plex Mono",monospace;display:none;white-space:nowrap}
 </style>
 
@@ -96,6 +102,8 @@ function render(){
     const f=(k,l)=>x[k]?`<div><h4>${l}</h4><p>${x[k]}</p></div>`:'';
     return `<details><summary><span class="t">${h.namn}</span><span class="r">${x.rubrik}</span></summary>
     <div class="kg" data-tk="${tk}"></div>
+    ${fordjup(tk,x)}
+    <h3 class="fh">Bedömning</h3>
     <div class="an">${f('varfor','Varför billig')}${f('kursen','Syns det i kursen')}${f('positivt','Det som talar för')}${f('risker','Risker')}${f('scenarier','Scenarier')}${f('nasta','Nästa händelse')}${f('data','Om siffrorna')}</div>
     <p class="sub" style="margin-top:8px">Analys ${x.datum}. Ingen köp- eller säljrekommendation.</p></details>`}).join('');
   app.append(el(`<section><h2>Djupanalyser</h2><p class="note">Kursgraf senaste året med 200-dagarssnitt (streckat) och papperets köpkurs (punkt). Öppna ett bolag för att se grafen och analysen.</p><div>${an}</div></section>`));
@@ -109,6 +117,44 @@ function render(){
    <li>Kurser justerade för utdelning. BörsAPI saknar ibland skuld eller kassaflöde för enskilda kvartal (antas då 0). Bolag som rapporterar i annan valuta ingår inte.</li>
   </ul><p class="note">Det här är ingen köp- eller säljrekommendation.</p></section>`));
   app.append(el(`<footer class="note">Källor: BörsAPI (rapporter, blankning), Yahoo Finance (kurser, sektor, rapportdatum), Finansinspektionen (insynshandel). Byten: ${D.ombal.map(o=>o.datum).join(', ')}.</footer>`));
+}
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const mkr=x=>x==null?'–':Math.round(x).toLocaleString('sv-SE');
+function spark(pts,w=220,h=44,fmt=v=>nf(v)){
+  const P=pts.filter(p=>p[1]!=null);if(P.length<2)return '';
+  const v=P.map(p=>p[1]);let lo=Math.min(...v),hi=Math.max(...v);if(hi==lo){hi+=1;lo-=1}
+  const x=i=>2+i*(w-4)/(P.length-1),y=q=>4+(hi-q)*(h-8)/(hi-lo);
+  return `<svg class="sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img"><polyline fill="none" stroke="var(--acc)" stroke-width="1.6" points="${P.map((p,i)=>x(i).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/><circle cx="${x(P.length-1)}" cy="${y(v[v.length-1])}" r="3" fill="var(--acc2)"/></svg><span class="sub mono">${P[0][0]} ${fmt(v[0])} → ${fmt(v[v.length-1])}</span>`;
+}
+function fordjup(tk,x){
+  const f=(D.fordj||{})[tk];if(!f)return '';
+  const kv=f.kv.map(r=>`<tr><td class="mono">${r.p}</td><td class="n">${mkr(r.oms)}</td><td class="n">${nf(r.ebit)}</td><td class="n">${r.marg==null?'–':nf(r.marg)+' %'}</td><td class="n">${nf(r.fcf)}</td><td class="n">${mkr(r.nd)}</td></tr>`).join('');
+  const b=f.bas, eh=f.evhist.map(r=>r[1]), med=eh.length?[...eh].sort((a,c)=>a-c)[Math.floor(eh.length/2)]:null;
+  const peers=f.peers.map(p=>`<tr><td>${esc(p.namn)} <span class="sub">${esc(p.br||'')}</span></td><td class="n">${nf(p.mcap,2)}</td><td class="n">${nf(p.ev_ebit)}</td><td class="n">${p.marg==null?'–':nf(p.marg)+' %'}</td></tr>`).join('');
+  const scen=(x.scen||[]).map(sc=>{const v=b.aktier?(sc.ebit*sc.mult-(b.nd_mkr||0))*1e6/b.aktier:null;const u=v&&b.pris?(v/b.pris-1)*100:null;
+    return `<tr><td><b>${esc(sc.namn)}</b><div class="sub">${esc(sc.text)}</div></td><td class="n">${sc.ebit}</td><td class="n">${sc.mult}x</td><td class="n">${nf(v,b.pris<20?2:0)} kr</td><td class="n ${cls(u)}">${pc(u,0)}</td></tr>`}).join('');
+  const ins=f.insyn.map(i=>`<tr><td class="mono">${i.d}</td><td>${esc(i.namn)}<div class="sub">${esc(i.roll)}</div></td><td class="${i.typ=='köp'?'pos':'neg'}">${i.typ}</td><td class="n">${i.kr==null?'–':(i.kr/1e6).toFixed(2).replace('.',',')+' Mkr'}</td><td class="n">${nf(i.pris,2)}</td></tr>`).join('');
+  const bl=f.blank||[], blNu=bl.length?bl[bl.length-1][1]:0;
+  const ag=(x.agare||[]).map(a=>`<li>${esc(a)}</li>`).join('');
+  const an=(x.analytiker||[]).map(a=>`<li><b>${esc(a.kalla)}</b> <span class="sub mono">${esc(a.datum)}</span> · ${esc(a.varde)}<div>${esc(a.text)}</div></li>`).join('');
+  const ny=(x.nyheter||[]).map(n=>`<li>${esc(n)}</li>`).join('');
+  return `<h3 class="fh">Siffror per kvartal (Mkr)</h3>
+  <div class="scroll"><table class="kt"><thead><tr><th>Kvartal</th><th class="n">Oms</th><th class="n">EBIT</th><th class="n">Marginal</th><th class="n">Fritt kassafl.</th><th class="n">Nettoskuld</th></tr></thead><tbody>${kv}</tbody></table></div>
+  <p class="sub">Ur BörsAPI. Nettoskuld = kort och lång skuld minus kassa, utan leasing. Tomma fält saknas i datan.</p>
+  <h3 class="fh">Värdering</h3>
+  <div class="vk"><div><span class="l">EV/EBIT nu</span><b class="mono">${nf(b.ev_ebit)}</b></div><div><span class="l">Egen median sedan 2022</span><b class="mono">${nf(med)}</b></div><div><span class="l">Jämförbara, median</span><b class="mono">${nf(f.jf_median)}</b></div></div>
+  ${eh.length>1?`<div class="sub">EV/EBIT vid varje rapport: ${spark(f.evhist)}</div>`:''}
+  <div class="scroll"><table class="kt"><thead><tr><th>Jämförbara bolag</th><th class="n">Börsvärde mdr</th><th class="n">EV/EBIT</th><th class="n">Marginal</th></tr></thead><tbody>${peers||'<tr><td colspan="4" class="sub">Inga jämförbara i datan.</td></tr>'}</tbody></table></div>
+  <div class="scroll"><table class="kt"><thead><tr><th>Scenario</th><th class="n">EBIT Mkr</th><th class="n">EV/EBIT</th><th class="n">Värde/aktie</th><th class="n">Mot kursen</th></tr></thead><tbody>${scen}</tbody></table></div>
+  <p class="sub">Räknat som (EBIT × multipel − nettoskuld) / antal aktier, med kursen ${nf(b.pris,2)} kr. Antagandena är mina och ska läsas som räkneexempel, inte prognoser.</p>
+  <h3 class="fh">Ägare, insyn och blankning</h3>
+  <div class="tv"><div><ul class="li">${ag}</ul><p>${esc(x.agare_kommentar||'')}</p></div>
+  <div><p><b>Insyn 12 mån:</b> köp ${(f.insyn_kop/1e6).toFixed(1).replace('.',',')} Mkr, sälj ${(f.insyn_salj/1e6).toFixed(1).replace('.',',')} Mkr.</p>
+  <p><b>Blankning nu:</b> ${nf(blNu,2)} %${f.blank_nu.length?' ('+f.blank_nu.map(h=>esc(h.namn)+' '+nf(h.pct,2)+' %').join(', ')+')':''}${bl.length>1?'<br>'+spark(bl,220,40,v=>nf(v,1)+' %'):''}</p></div></div>
+  ${ins?`<div class="scroll"><table class="kt"><thead><tr><th>Datum</th><th>Person</th><th>Typ</th><th class="n">Belopp</th><th class="n">Snittkurs</th></tr></thead><tbody>${ins}</tbody></table></div>`:'<p class="sub">Inga insynsaffärer i aktien senaste året.</p>'}
+  <h3 class="fh">Analytiker och nyheter</h3>
+  <div class="tv"><ul class="li">${an||'<li class="sub">Inga analyser hittade.</li>'}</ul><ul class="li">${ny}</ul></div>
+  <p class="sub">Uppdragsanalyser är betalda av bolaget.</p>`;
 }
 function kursgraf(box){
   const tk=box.dataset.tk,S=(D.kurser||{})[tk];if(!S||S.length<2){box.innerHTML='<p class="note">Kurser saknas.</p>';return}
