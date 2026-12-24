@@ -135,6 +135,16 @@ def rad(r):
             "senaste": r.senaste, "oms": round(r.oms / 1e6, 1), "nasta": info(r.tk, "nasta_rapport"), "bransch": info(r.tk, "bransch"),
             "papper": r.tk in {h["tk"] for h in sist["innehav"]}}
 
+# kursserier för innehaven (ett år, dagliga stängningar) och 200-dagarssnitt
+kurser_inn = {}
+for h in sist["innehav"]:
+    if h["tk"] not in P: continue
+    s_ = P[h["tk"]].dropna()
+    m200 = s_.rolling(200, min_periods=150).mean()
+    s1 = s_.loc[t - pd.Timedelta(days=365):]
+    kurser_inn[h["tk"]] = [[str(d.date()), round(float(v), 3), None if pd.isna(m200.get(d)) else round(float(m200[d]), 3)]
+                           for d, v in s1.items()]
+
 analys = json.loads(Path("smabolag_analys.json").read_text()) if Path("smabolag_analys.json").exists() else {}
 manad = (t + pd.offsets.MonthBegin(1)).date()
 data = {
@@ -144,7 +154,7 @@ data = {
                None if pd.isna(r.omxspi) else round(r.omxspi, 5)] for d, r in K.iterrows()],
     "innehav": innehav, "lista": [rad(r) for r in U.head(25).itertuples()],
     "ombal": [{"datum": o["datum"], "in": o.get("in", []), "ut": o.get("ut", [])} for o in ombal],
-    "analys": analys,
+    "analys": analys, "kurser": kurser_inn,
 }
 Path("smabolag.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
 mall = Path("smabolag_mall.html").read_text(encoding="utf-8")

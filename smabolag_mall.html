@@ -95,9 +95,11 @@ function render(){
     if(!x)return `<details><summary><span class="t">${h.namn}</span><span class="r">Ingen djupanalys än.</span></summary></details>`;
     const f=(k,l)=>x[k]?`<div><h4>${l}</h4><p>${x[k]}</p></div>`:'';
     return `<details><summary><span class="t">${h.namn}</span><span class="r">${x.rubrik}</span></summary>
+    <div class="kg" data-tk="${tk}"></div>
     <div class="an">${f('varfor','Varför billig')}${f('kursen','Syns det i kursen')}${f('positivt','Det som talar för')}${f('risker','Risker')}${f('scenarier','Scenarier')}${f('nasta','Nästa händelse')}${f('data','Om siffrorna')}</div>
     <p class="sub" style="margin-top:8px">Analys ${x.datum}. Ingen köp- eller säljrekommendation.</p></details>`}).join('');
-  app.append(el(`<section><h2>Djupanalyser</h2><div>${an}</div></section>`));
+  app.append(el(`<section><h2>Djupanalyser</h2><p class="note">Kursgraf senaste året med 200-dagarssnitt (streckat) och papperets köpkurs (punkt). Öppna ett bolag för att se grafen och analysen.</p><div>${an}</div></section>`));
+  document.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{const k=d.querySelector('.kg');if(d.open&&k&&!k.dataset.ritad){k.dataset.ritad=1;kursgraf(k)}}));
   // regler
   app.append(el(`<section class="card"><h2>Regler och förbehåll</h2><ul class="rules">
    <li>Urval: svenska bolag med börsvärde 0,3–5 mdr, median omsättning minst 1 Mkr per dag, intäkter minst 50 Mkr senaste fyra kvartal, rapporter i SEK, inte banker, finansbolag eller fastighetsbolag.</li>
@@ -107,6 +109,22 @@ function render(){
    <li>Kurser justerade för utdelning. BörsAPI saknar ibland skuld eller kassaflöde för enskilda kvartal (antas då 0). Bolag som rapporterar i annan valuta ingår inte.</li>
   </ul><p class="note">Det här är ingen köp- eller säljrekommendation.</p></section>`));
   app.append(el(`<footer class="note">Källor: BörsAPI (rapporter, blankning), Yahoo Finance (kurser, sektor, rapportdatum), Finansinspektionen (insynshandel). Byten: ${D.ombal.map(o=>o.datum).join(', ')}.</footer>`));
+}
+function kursgraf(box){
+  const tk=box.dataset.tk,S=(D.kurser||{})[tk];if(!S||S.length<2){box.innerHTML='<p class="note">Kurser saknas.</p>';return}
+  const h=D.innehav.find(z=>z.tk==tk);
+  const W=Math.max(300,box.clientWidth||600),H=170,p={l:46,r:10,t:10,b:22};
+  const v=S.flatMap(r=>[r[1],r[2]]).filter(x=>x!=null).concat(h?[h.in]:[]);let lo=Math.min(...v),hi=Math.max(...v);const pd=(hi-lo)*.08||1;lo-=pd;hi+=pd;
+  const x=i=>p.l+i*(W-p.l-p.r)/(S.length-1),y=q=>p.t+(hi-q)*(H-p.t-p.b)/(hi-lo);
+  const pl=(j,a)=>`<polyline fill="none" ${a} points="${S.map((r,i)=>r[j]==null?'':x(i).toFixed(1)+','+y(r[j]).toFixed(1)).join(' ')}"/>`;
+  const tk4=[];for(let k=0;k<=3;k++){const q=lo+k*(hi-lo)/3;tk4.push(`<line x1="${p.l}" x2="${W-p.r}" y1="${y(q)}" y2="${y(q)}" stroke="var(--line)"/><text x="${p.l-6}" y="${y(q)+4}" text-anchor="end">${nf(q,q<20?2:0)}</text>`)}
+  const iK=h?S.findIndex(r=>r[0]>=D.ombal_senast):-1;
+  const last=S[S.length-1],first=S[0],chg=(last[1]/first[1]-1)*100;
+  box.innerHTML=`<div class="sub mono" style="margin-top:8px">${nf(last[1],2)} kr · ett år ${pc(chg)}${last[2]?` · ${last[1]>last[2]?'över':'under'} 200-dagarssnittet`:''}</div>
+  <svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kursgraf ${h?h.namn:tk}">${tk4.join('')}
+  <text x="${p.l}" y="${H-6}">${first[0]}</text><text x="${W-p.r}" y="${H-6}" text-anchor="end">${last[0]}</text>
+  ${pl(2,'stroke="var(--idx)" stroke-width="1.5" stroke-dasharray="4 3"')}${pl(1,'stroke="var(--acc)" stroke-width="2"')}
+  ${iK>=0?`<circle cx="${x(iK)}" cy="${y(h.in)}" r="4.5" fill="var(--acc2)" stroke="var(--card)" stroke-width="2"/>`:''}</svg>`;
 }
 function graf(box){
   const K=D.kurva.filter(r=>r[1]!=null);
