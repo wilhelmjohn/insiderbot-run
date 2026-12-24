@@ -72,7 +72,12 @@ for isin, g in R[R.kand <= t].groupby("isin"):
 O = pd.DataFrame(obs).sort_values("oms", ascending=False).drop_duplicates("tk")
 near = O[O.mcap.between(0.6 * L.MCAP_MIN, 1.3 * L.MCAP_MAX) & (O.oms >= 0.5 * L.MINOMS)]
 U = O[O.mcap.between(L.MCAP_MIN, L.MCAP_MAX) & (O.oms >= L.MINOMS) & (O.rev >= L.MINREV)]
+# bolag med pågående uppköpsbud m.m. (handunderhållet): kursen styrs av budet, inte av värderingen
+UTESLUT = json.loads(Path("smabolag_uteslut.json").read_text()) if Path("smabolag_uteslut.json").exists() else {}
 U = L.rangordna(U)
+U["uteslut"] = U.tk.map(lambda x: UTESLUT.get(x, ""))
+U.loc[U.uteslut != "", "ok"] = False
+U = U.sort_values(["ok", "vrank"], ascending=[False, True])
 ok = U[U.ok]
 topp = pd.concat([ok.head(TOPP), ok[(ok.ev_ebit <= EXTRA_EVEBIT) & (ok.fcf_ev > 0)]]).drop_duplicates("tk")
 
@@ -134,7 +139,7 @@ def rad(r):
             "fcf_ev": None if pd.isna(r.fcf_ev) else round(r.fcf_ev * 100, 1), "marg": None if pd.isna(r.marginal) else round(r.marginal * 100, 1),
             "nd": round(r.nd / 1e6), "blank": round(r.blank, 2), "svag": bool(r.svag), "kval": bool(r.kval), "ok": bool(r.ok),
             "senaste": r.senaste, "oms": round(r.oms / 1e6, 1), "nasta": info(r.tk, "nasta_rapport"), "bransch": info(r.tk, "bransch"),
-            "papper": r.tk in {h["tk"] for h in sist["innehav"]}}
+            "papper": r.tk in {h["tk"] for h in sist["innehav"]}, "uteslut": r.uteslut}
 
 # kursserier för innehaven (ett år, dagliga stängningar) och 200-dagarssnitt
 kurser_inn = {}
