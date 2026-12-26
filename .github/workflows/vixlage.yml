@@ -6,9 +6,13 @@ on:
   schedule:
     - cron: "55 21 * * 1-5"   # efter USA-stängningen (GitHub startar ofta senare)
   workflow_dispatch:
+    inputs:
+      kvall:
+        description: "Koll före USA-stängning (true) eller efter (false)"
+        default: "false"
 
 concurrency:
-  group: vixlage
+  group: vixlage-${{ inputs.kvall || 'false' }}
   cancel-in-progress: false
 
 permissions:
@@ -36,7 +40,7 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           VIXLAGE_LANK: https://claude.ai/artifact/N93QqnSitPQVpk8WvxXCZp
-        run: python -u vixlage.py
+        run: python -u vixlage.py $([ "${{ inputs.kvall }}" = "true" ] && echo --kvall)
       - name: Spara
         run: |
           git config user.name "insiderbot"

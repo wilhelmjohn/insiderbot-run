@@ -55,7 +55,7 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 
 <section>
   <h2 id="fach">Regeln sedan 2011</h2>
-  <div class="mut">Kort VIX-terminer med ca 0,5x hävstång, räknat med fonden VIXY: 0,95 % avgift per år och 0,3 % spread per byte. Byte vid stängning dagen efter signalen. Jämförs med S&amp;P 500 utan utdelningar.</div>
+  <div class="mut">Kort VIX-terminer med ca 0,5x hävstång, räknat med fonden VIXY: 0,95 % avgift per år och 0,3 % spread per byte. Byte samma kväll, strax före USA-stängningen. Jämförs med S&amp;P 500 utan utdelningar.</div>
   <div class="mut" id="samma"></div>
   <div class="kpis" id="kpis"></div>
   <div class="chart"><svg id="eq" height="260" role="img" aria-label="Regeln mot S&amp;P 500 sedan 2011, logaritmisk skala"></svg>
@@ -67,7 +67,7 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 <section>
   <h2>Regler och produkt</h2>
   <ul class="rules">
-    <li>Inne (kort VIX) när VIX stänger under VIX3M. Ute när VIX stänger på eller över VIX3M. Beslut efter USA-stängning, byt nästa dag. Notis kommer när läget byts.</li>
+    <li>Inne (kort VIX) när VIX ligger under VIX3M. Ute när VIX ligger på eller över VIX3M. Kollas ca 21:40 svensk tid med aktuella värden; byter läget kommer en notis och du byter samma kväll, före 22. Ligger kvoten nära 1 kommer en varning. Efter stängningen kommer en bekräftelse om stängningen gav ett annat läge.</li>
     <li>Byten: i snitt 12–13 per år, alltså ungefär sex gånger in och ut.</li>
     <li>På Nordnet: Vontobels mini future short på VIX-terminen med låg hävstång, t.ex. MFS VIX VT155 (DE000VK30XC5, hävstång ca 0,5, stop-loss 41,20 USD). Ingen daglig omviktning.</li>
     <li>Risk: når VIX-terminen stop-loss-nivån slås produkten ut, och återbetalningen kan bli liten eller noll (en liknande produkt slogs ut 8 april 2025). De värsta dagarna i facit var −12 till −17 % för hela positionen.</li>
@@ -100,7 +100,7 @@ $('bytab').innerHTML='<thead><tr><th>Dag</th><th>Byte</th><th>VIX</th><th>VIX3M<
 
 const F=D.facit;
 $('fach').textContent=`Regeln sedan ${F.fran.slice(0,4)}: ${pc(F.strategi_ar)} per år mot ${pc(F.index_ar)} för S&P 500`;
-$('samma').textContent=F.samma_kvall_ar!=null?`Om man i stället byter samma kväll som signalen, strax före USA-stängningen: ${pc(F.samma_kvall_ar)} per år och största fall ${pc(F.samma_kvall_dd,0)}. En dags fördröjning kostar alltså mycket, eftersom VIX hinner röra sig.`:'';
+$('samma').textContent=F.dagen_efter_ar!=null?`Byter man i stället dagen efter signalen blir det ${pc(F.dagen_efter_ar)} per år och största fall ${pc(F.dagen_efter_dd,0)}, sämre än S&P 500. Bytet måste alltså göras samma kväll, före 22.`:'';
 $('kpis').innerHTML=[[pc(F.strategi_ar),'per år, regeln'],[pc(F.index_ar),'per år, S&P 500'],[pc(F.strategi_dd,0),'största fall, regeln'],[pc(F.index_dd,0),'största fall, S&P 500'],[Math.round(F.andel_inne*100)+' %','av tiden inne'],[F.forlustar+' av '+F.ar,'år med förlust']]
  .map(([b,t])=>`<div class="k"><b class="n">${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
 $('artab').innerHTML='<thead><tr><th>År</th><th>Regeln</th><th>S&amp;P 500</th></tr></thead><tbody>'+D.ar.slice().reverse().map(([y,s,i])=>`<tr><td>${y}${y==new Date(D.uppdaterad).getFullYear()?' (hittills)':''}</td><td class="n ${cls(s)}">${pc(s)}</td><td class="n ${cls(i)}">${pc(i)}</td></tr>`).join('')+'</tbody>';

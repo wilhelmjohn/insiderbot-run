@@ -2,6 +2,8 @@
 
   python vixlage.py [--prov]
 
+  python vixlage.py --kvall  # ca 21:40 svensk tid: notis om läget byts i kväll (handla före 22)
+
 Regel (test 2026-12-26, projektdokumentet claude/vix-test.md):
   Inne (kort VIX, ca −0,5x) när VIX stänger under VIX3M (terminskurvan lutar uppåt, lugnt läge).
   Ute när VIX stänger på eller över VIX3M (oro, kurvan vänder). Beslut efter USA-stängning, handla nästa dag.
@@ -23,6 +25,7 @@ STATE = Path("vixlage_notis.json")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--prov", action="store_true")
+ap.add_argument("--kvall", action="store_true", help="koll strax före USA-stängning med senaste kurser; notis om läget byts i kväll")
 a = ap.parse_args()
 
 
@@ -33,6 +36,21 @@ def hamta(tk, start="2010-06-01"):
 
 
 vix, v3, vixy, spx = hamta("^VIX"), hamta("^VIX3M"), hamta("VIXY"), hamta("^GSPC")
+if a.kvall:
+    ny = pd.Timestamp.now(tz="America/New_York")
+    if not (ny.hour == 15 and ny.minute >= 15):
+        # körs 20:37 och 21:37 svensk tid; bara den som hamnar 15:15–16:00 New York-tid gäller (sommartidsveckor skiljer)
+        print(f"VIX-läge kväll: New York-tid {ny:%H:%M}, inte strax före stängning. Hoppar över."); sys.exit(0)
+    # dagens pågående värden (dagsstapeln finns oftast redan; annars senaste minutkurs)
+    idag = pd.Timestamp.now(tz="America/New_York").normalize().tz_localize(None)
+    for namn, tk in (("vix", "^VIX"), ("v3", "^VIX3M")):
+        ser = vix if namn == "vix" else v3
+        if ser.index[-1] < idag:
+            m = yf.Ticker(tk).history(period="1d", interval="1m")["Close"].dropna()
+            if len(m):
+                ser.loc[idag] = float(m.iloc[-1])
+    if vix.index[-1] < idag or v3.index[-1] < idag:
+        print("VIX-läge kväll: inga kurser för i dag (helgdag?)."); sys.exit(0)
 df = pd.DataFrame({"vix": vix, "v3": v3}).dropna()
 df = df.join(vixy.rename("vixy")).join(spx.rename("spx")).ffill().dropna()
 df["kvot"] = df.vix / df.v3
@@ -43,8 +61,8 @@ ds = lambda t: t.strftime("%Y-%m-%d")
 r = df.vixy.pct_change().fillna(0).values
 # Handel dagen efter signalen (signal på stängning, köp/sälj nästa dags stängning) = shift(2).
 # Med handel samma kväll (shift 1) blir facit klart bättre; det visas som jämförelse.
-pos = np.where(df.inne.shift(2, fill_value=False).values, -EXP, 0.0)
-pos1 = np.where(df.inne.shift(1, fill_value=False).values, -EXP, 0.0)
+pos = np.where(df.inne.shift(1, fill_value=False).values, -EXP, 0.0)   # huvudfacit: byte samma kväll (Wilhelm kan handla då)
+pos1 = np.where(df.inne.shift(2, fill_value=False).values, -EXP, 0.0)  # jämförelse: byte dagen efter
 dag1 = pos1 * df.vixy.pct_change().fillna(0).values - np.abs(pos1) * AVG / 252 - np.r_[0, np.abs(np.diff(pos1)) > 0] * SPREAD * EXP
 eq1 = np.cumprod(1 + dag1)
 byte = np.r_[0, np.abs(np.diff(pos)) > 0]
@@ -59,7 +77,7 @@ ar = pd.DataFrame({"strategi": ye_s / ye_s.shift(1).fillna(1.0) - 1, "index": ye
 sammanf = {"fran": ds(df.index[0]), "strategi_ar": round(eq[-1] ** (1 / yrs) - 1, 4), "index_ar": round(ix[-1] ** (1 / yrs) - 1, 4),
            "strategi_dd": round(dd(eq), 4), "index_dd": round(dd(ix), 4), "byten_ar": round(byte.sum() / yrs, 1),
            "andel_inne": round(float(df.inne.mean()), 3),
-           "samma_kvall_ar": round(float(eq1[-1] ** (1 / ((df.index[-1] - df.index[0]).days / 365.25)) - 1), 4), "samma_kvall_dd": round(dd(eq1), 4), "forlustar": int((ar.strategi < 0).sum()), "ar": len(ar)}
+           "dagen_efter_ar": round(float(eq1[-1] ** (1 / ((df.index[-1] - df.index[0]).days / 365.25)) - 1), 4), "dagen_efter_dd": round(dd(eq1), 4), "forlustar": int((ar.strategi < 0).sum()), "ar": len(ar)}
 
 # byten (lägesändringar på stängning)
 ch = df.inne.ne(df.inne.shift(1)) & df.index.to_series().gt(df.index[0])
@@ -80,6 +98,33 @@ ut = {"uppdaterad": ds(df.index[-1]), "lage": "inne" if sista.inne else "ute", "
 print(json.dumps({k: ut[k] for k in ("uppdaterad", "lage", "bytte_idag", "sedan", "vix", "v3", "kvot", "facit")}, ensure_ascii=False))
 if a.prov:
     sys.exit(0)
+if a.kvall:
+    st = json.loads(STATE.read_text()) if STATE.exists() else {}
+    kv = f"VIX {ut['vix']:.2f} mot VIX3M {ut['v3']:.2f} (kvot {ut['kvot']:.2f})".replace(".", ",")
+    nara = abs(ut["kvot"] - 1) < 0.02
+    nid = f"kvall|{ut['uppdaterad']}|{ut['lage']}"
+    if st.get("lage") == ut["lage"] or st.get("kvall") == nid:
+        msg = None
+        if nara and st.get("nara") != ut["uppdaterad"]:
+            msg = ("VIX-läge: nära gränsen", f"{kv}. Läget är fortfarande {st.get('lage')}, men kan slå om vid stängningen. Kolla igen strax före 22.")
+            st["nara"] = ut["uppdaterad"]
+    else:
+        if ut["lage"] == "inne":
+            msg = ("VIX-läge: köp kort VIX i kväll", f"VIX ligger under VIX3M strax före USA-stängning. {kv}. Regeln: köp kort VIX (t.ex. MFS VIX VT153 eller VT155) före 22.{' Nära gränsen, kan slå tillbaka.' if nara else ''}")
+        else:
+            msg = ("VIX-läge: sälj kort VIX i kväll", f"VIX har gått över VIX3M strax före USA-stängning. {kv}. Regeln: sälj kort VIX före 22.{' Nära gränsen, kan slå tillbaka.' if nara else ''}")
+        st.update({"lage": ut["lage"], "dag": ut["uppdaterad"], "kvall": nid})
+    if msg:
+        print(msg[0], "|", msg[1])
+        topic = os.environ.get("NTFY_TOPIC", "").strip()
+        if topic:
+            arg = [sys.executable, "notis.py", "--sida", msg[1], "--titel", msg[0], "--prio", "5" if "i kväll" in msg[0] else "3"]
+            if LANK: arg += ["--lank", LANK, "--knapp", "Öppna VIX-läge"]
+            subprocess.run(arg)
+    else:
+        print("VIX-läge kväll: oförändrat", ut["lage"], ut["kvot"])
+    STATE.write_text(json.dumps(st))
+    sys.exit(0)
 Path("vixlage.json").write_text(json.dumps(ut, ensure_ascii=False, indent=1))
 mall = Path("vixlage_mall.html")
 if mall.exists():
@@ -88,16 +133,16 @@ if mall.exists():
 
 # notis vid lägesbyte
 st = json.loads(STATE.read_text()) if STATE.exists() else None
-nu = {"lage": ut["lage"], "dag": ut["sedan"]}
+nu = {"lage": ut["lage"], "dag": ut["sedan"], **({k: st[k] for k in ("kvall", "nara") if k in st} if st else {})}
 if st is None:
     STATE.write_text(json.dumps(nu)); print("VIX-läge: första körningen, ingen notis."); sys.exit(0)
 if st.get("lage") == nu["lage"]:
     print("VIX-läge: oförändrat", nu["lage"]); sys.exit(0)
 kv = f"VIX {ut['vix']:.2f} mot VIX3M {ut['v3']:.2f} (kvot {ut['kvot']:.2f})".replace(".", ",")
 if nu["lage"] == "inne":
-    titel, text = "VIX-läge: in i kort VIX i morgon", f"VIX har gått under VIX3M igen, lugnt läge. {kv}. Regeln: köp kort VIX (t.ex. MFS VIX VT155, hävstång ca 0,5) i morgon. Kolla spreaden och avståndet till stop-loss."
+    titel, text = "VIX-läge: stängde inne", f"Vid stängningen låg VIX under VIX3M. {kv}. Köpte du inte i kväll: köp kort VIX (t.ex. MFS VIX VT153/VT155) i morgon."
 else:
-    titel, text = "VIX-läge: ut ur kort VIX i morgon", f"VIX har gått över VIX3M, oron stiger. {kv}. Regeln: sälj kort VIX i morgon."
+    titel, text = "VIX-läge: stängde ute", f"Vid stängningen låg VIX över VIX3M. {kv}. Sålde du inte i kväll: sälj kort VIX i morgon."
 print(titel, "|", text)
 topic = os.environ.get("NTFY_TOPIC", "").strip()
 ok = True
