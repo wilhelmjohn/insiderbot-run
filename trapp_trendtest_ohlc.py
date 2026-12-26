@@ -1,5 +1,6 @@
 """Kontroll till trapp_trendtest.py: samma regler på volscreen_ohlc.csv (38 Trappscreen-aktier 2024–2026) med stängningskurser
-respektive intradag (köp när lägsta når nivån, sälj när högsta når målet). Intradag är optimistiskt (ordningen inom dagen är okänd)."""
+respektive intradag (köp när lägsta når nivån, sälj när högsta når målet). Intradag är optimistiskt (ordningen inom dagen är okänd),
+men en såld nivå köps tillbaka tidigast nästa dag (rättat 2026-12-27)."""
 import numpy as np, pandas as pd
 o=pd.read_csv('volscreen_ohlc.csv',parse_dates=['Datum']); S=0.03; FEE=0.0015
 def run(g,intra,var,MA):
@@ -14,16 +15,17 @@ def run(g,intra,var,MA):
         ur=pos['ur']
         if p<=ur*0.65:
             cash+=pos['u']*(p/ur-1)+sum(p/b-1 for b,_ in pos['lots']); pos=None; continue
-        k=[]
+        k=[]; salda=[]
         for b,l in pos['lots']:
             t=b*(1+S)
-            if hi>=t: cash+=(max(t,O[i]) if intra else t)/b-1-2*FEE; pos['fri'][l]=1
+            if hi>=t: cash+=(max(t,O[i]) if intra else t)/b-1-2*FEE; salda.append(l)
             else: k.append((b,l))
         pos['lots']=k
         if var=='A' or tr:
             for l in range(3):
                 nv=ur*(1-S)**(l+1)
                 if pos['fri'][l] and lo<=nv: pos['lots'].append(((min(nv,O[i]) if intra else nv),l)); pos['fri'][l]=0
+        for l in salda: pos['fri'][l]=1
         pos['top']=max(pos['top'],hi)
         if not pos['s2'] and hi>=ur*(1+2*S): cash+=0.4*2*S-FEE; pos['u']-=.4; pos['s2']=1
         if pos['s2'] and not pos['s3'] and hi>=ur*(1+3*S): cash+=0.4*3*S-FEE; pos['u']-=.4; pos['s3']=1

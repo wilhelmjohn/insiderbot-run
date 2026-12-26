@@ -5,8 +5,9 @@ köpkurs × (1 + s); ursprung 40 % vid 2R, 40 % vid 3R, resten följande stopp t
 katastrofstopp vid 65 % av ursprungskursen. Variant B: inga nya köp när gårdagens stängning ligger under 200-dagarssnittet.
 Fyllnad (försiktig): köp när dagens lägsta når nivån med 0,2 % marginal (pris = nivån, eller öppningen om den är lägre);
 säljmål när dagens högsta når målet med 0,2 % marginal (pris = målet, eller öppningen om den är högre); en post som köpts
-under dagen säljs tidigast nästa dag; når samma dag både en köpnivå och ett säljmål räknas båda bara om de gäller olika
-poster. Katastrof- och följande stopp på stängningen. Courtage + halv spread 0,15 % per affär.
+under dagen säljs tidigast nästa dag, och en såld nivå köps tillbaka tidigast nästa dag (rättat 2026-12-27); når samma dag
+både en köpnivå och ett säljmål räknas alltså båda bara om de gäller olika poster. Katastrof- och följande stopp på
+stängningen. Courtage + halv spread 0,15 % per affär.
 Resultat per aktie och år jämförs med egenskaper kända vid årets början (föregående 250 dagar). Resultat i % av avsatt
 kapital (4 poster per aktie) per år.
 """
@@ -31,11 +32,11 @@ def kor(g, var):
         if pos is not None:
             ur = pos["ur"]
             # säljmål för trapposter köpta tidigare dagar
-            kvar = []
+            kvar, salda = [], []
             for b, lv, d in pos["lots"]:
                 t = b * (1 + S)
                 if d < i and h[i] >= t * (1 + MARG):
-                    cash += max(t, o[i]) / b - 1 - 2 * FEE; pos["fri"][lv] = True
+                    cash += max(t, o[i]) / b - 1 - 2 * FEE; salda.append(lv)
                 else: kvar.append((b, lv, d))
             pos["lots"] = kvar
             # köp på lediga nivåer
@@ -44,6 +45,7 @@ def kor(g, var):
                     niv = ur * (1 - S) ** (lv + 1)
                     if pos["fri"][lv] and l[i] <= niv * (1 - MARG):
                         pos["lots"].append((min(niv, o[i]), lv, i)); pos["fri"][lv] = False
+            for lv in salda: pos["fri"][lv] = True   # en såld nivå kan köpas tillbaka tidigast nästa dag
             # ursprung 2R / 3R / stopp
             pos["top"] = max(pos["top"], h[i])
             if not pos["s2"] and h[i] >= ur * (1 + 2 * S) * (1 + MARG): cash += 0.4 * (max(ur * (1 + 2 * S), o[i]) / ur - 1) - FEE; pos["u"] -= 0.4; pos["s2"] = True
@@ -67,7 +69,7 @@ def blank(t, d0):
     isin = tm.get(t)
     if isin not in bl_isin: return np.nan
     b = B[(B["isin"] == isin) & (B.d <= d0) & (B.d >= d0 - pd.Timedelta(days=730))].sort_values("d").drop_duplicates("holder_name", keep="last")
-    return b.loc[b.percentage >= 0.5, "percentage"].sum()
+    return b.loc[b.percentage > 0.5, "percentage"].sum()   # exakt 0,50 = avslutad (BörsAPI sparar "<0,5" så)
 
 rows, tot = [], {"A": [], "B": []}
 for t, g in O.groupby("Ticker"):
