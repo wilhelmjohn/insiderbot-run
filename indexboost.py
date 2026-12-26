@@ -1,4 +1,7 @@
-"""Indexboost: papperstest av hävstång på OMXS30 vid oro (ingen handel).
+"""Indexboost: papperstest av hävstång på OMXS30, S&P 500 och Nasdaq-100 vid oro (ingen handel).
+
+S&P 500 och Nasdaq-100 lades till 2026-12-26 efter testet av 22 instrument (bara breda USA-index och OMXS30 höll).
+Varje index spelas upp för sig med samma regler; RSI(9) räknas på respektive index.
 
   python indexboost.py [--prov] [--start 2026-12-21]
 
@@ -22,7 +25,11 @@ import yfinance as yf
 H, STOPP, L, RANTA, SPREAD = 20, 0.07, 2.0, 0.01, 0.0015
 LANK = os.environ.get("INDEXBOOST_LANK", "https://claude.ai/artifact/HRCHPPWP6553fsnFmNdwfj")
 STATE = Path("indexboost_notis.json")
-FACIT_START = "2008-11-20"
+INDEX = [  # nyckel, Yahoo-ticker, namn, facit från, papper från
+    ("omx", "^OMX", "OMXS30", "2008-11-20", None),
+    ("sp500", "^GSPC", "S&P 500", "1990-01-02", "2026-12-28"),
+    ("ndx", "^NDX", "Nasdaq-100", "1990-01-02", "2026-12-28"),
+]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--prov", action="store_true", help="skriv bara ut, skicka och spara inget")
@@ -30,21 +37,13 @@ ap.add_argument("--start", default="2026-12-21")
 a = ap.parse_args()
 
 
-def hamta(tk, kol):
-    h = yf.Ticker(tk).history(start="2007-06-01", auto_adjust=True)
+def hamta(tk, kol, fran="2007-06-01"):
+    h = yf.Ticker(tk).history(start=fran, auto_adjust=True)
     h.index = h.index.tz_localize(None).normalize()
     return h[kol].dropna()
 
 
-omx = hamta("^OMX", ["Open", "Close"])
-vix = hamta("^VIX", "Close")
-c, o = omx.Close, omx.Open
-d = c.diff()
-g = d.clip(lower=0).ewm(alpha=1 / 9).mean(); f = (-d.clip(upper=0)).ewm(alpha=1 / 9).mean()
-rsi = 100 - 100 / (1 + g / f)
-v = vix.reindex(c.index).ffill()
-sig = (v > 30) | (rsi < 30)
-dagar = list(c.index)
+vix = hamta("^VIX", "Close", "1989-06-01")
 ds = lambda t: t.strftime("%Y-%m-%d")
 nf = lambda x: f"{x:,.2f}".replace(",", " ").replace(".", ",")
 pc = lambda x: f"{x * 100:+.1f} %".replace(".", ",").replace("-", "−")
@@ -98,10 +97,6 @@ def kor(start):
             "affarer": affarer, "handelser": handelser, "kurva": kurva}
 
 
-pap = kor(a.start)
-fac = kor(FACIT_START)
-
-
 def sammanfatta(k):
     kv = k["kurva"]; yrs = (pd.Timestamp(kv[-1][0]) - pd.Timestamp(kv[0][0])).days / 365.25
     s = pd.Series([x[1] for x in kv]); ix = pd.Series([x[2] for x in kv])
@@ -112,22 +107,37 @@ def sammanfatta(k):
             "andel_2x": round(sum(1 for x in kv if x[3] == 2) / len(kv), 3)}
 
 
-# facit: veckokurva för diagrammet (var 5:e dag) och de senaste affärerna
-fk = fac["kurva"]
-facit = {"sammanfattning": sammanfatta(fac), "kurva": fk[::5] + ([fk[-1]] if (len(fk) - 1) % 5 else []),
-         "affarer": fac["affarer"][-12:], "lage": fac["lage"], "inne": fac["inne"]}
-# senaste året: OMXS30, VIX och RSI(9) med signaldagar
-n = 260
-serie = [[ds(dagar[i]), round(float(c.iloc[i]), 2), round(float(v.iloc[i]), 2), round(float(rsi.iloc[i]), 1), int(bool(sig.iloc[i]))]
-         for i in range(len(dagar) - n, len(dagar))]
-ut = {"uppdaterad": ds(dagar[-1]), "start": a.start, "vix": round(float(v.iloc[-1]), 1), "rsi9": round(float(rsi.iloc[-1]), 1),
-      "omx": round(float(c.iloc[-1]), 2), "signal_idag": bool(sig.iloc[-1]),
-      "papper": ({k: pap[k] for k in ("lage", "dag_i_period", "inne", "affarer", "handelser", "kurva")} if pap else None),
-      "facit": facit, "serie": serie,
-      "regler": {"H": H, "stopp": STOPP, "L": L, "ranta": RANTA, "spread": SPREAD}}
-lage = pap["lage"] if pap else "ej startat"
-print(json.dumps({"uppdaterad": ut["uppdaterad"], "lage": lage, "vix": ut["vix"], "rsi9": ut["rsi9"], "omx": ut["omx"],
-                  "facit": facit["sammanfattning"]}, ensure_ascii=False))
+ALLA, KORT = {}, {}
+for nyckel, tk, namn, facit_start, pap_start in INDEX:
+    px = hamta(tk, ["Open", "Close"], "2007-06-01" if nyckel == "omx" else "1989-06-01")
+    c, o = px.Close, px.Open
+    d = c.diff()
+    g = d.clip(lower=0).ewm(alpha=1 / 9).mean(); f = (-d.clip(upper=0)).ewm(alpha=1 / 9).mean()
+    rsi = 100 - 100 / (1 + g / f)
+    v = vix.reindex(c.index).ffill()
+    sig = (v > 30) | (rsi < 30)
+    dagar = list(c.index)
+    start = max(a.start, pap_start) if pap_start else a.start
+    pap = kor(start)
+    fac = kor(facit_start)
+    fk = fac["kurva"]
+    facit = {"sammanfattning": sammanfatta(fac), "kurva": fk[::5] + ([fk[-1]] if (len(fk) - 1) % 5 else []),
+             "affarer": fac["affarer"][-12:], "lage": fac["lage"], "inne": fac["inne"], "start": facit_start,
+             "perioder_alla": [[x["in"], x["ut"]] for x in fac["affarer"]]}
+    n = 260
+    serie = [[ds(dagar[i]), round(float(c.iloc[i]), 2), round(float(v.iloc[i]), 2), round(float(rsi.iloc[i]), 1), int(bool(sig.iloc[i]))]
+             for i in range(len(dagar) - n, len(dagar))]
+    ALLA[nyckel] = {"nyckel": nyckel, "namn": namn, "uppdaterad": ds(dagar[-1]), "start": start, "vix": round(float(v.iloc[-1]), 1),
+                    "rsi9": round(float(rsi.iloc[-1]), 1), "omx": round(float(c.iloc[-1]), 2), "signal_idag": bool(sig.iloc[-1]),
+                    "papper": ({k: pap[k] for k in ("lage", "dag_i_period", "inne", "affarer", "handelser", "kurva")} if pap else None),
+                    "facit": facit, "serie": serie,
+                    "regler": {"H": H, "stopp": STOPP, "L": L, "ranta": RANTA, "spread": SPREAD}}
+    KORT[nyckel] = (namn, pap, c, dagar)
+    print(json.dumps({"index": namn, "uppdaterad": ds(dagar[-1]), "lage": pap["lage"] if pap else "ej startat", "vix": round(float(v.iloc[-1]), 1),
+                      "rsi9": round(float(rsi.iloc[-1]), 1), "facit": facit["sammanfattning"]}, ensure_ascii=False))
+
+ut = dict(ALLA["omx"])  # OMXS30 på toppnivå som förut (andra läsare), alla index under "index"
+ut["index"] = ALLA
 if not a.prov:
     Path("indexboost.json").write_text(json.dumps(ut, ensure_ascii=False, indent=1))
     mall = Path("indexboost_mall.html")
@@ -135,24 +145,26 @@ if not a.prov:
         Path("indexboost.html").write_text(mall.read_text(encoding="utf-8").replace(
             "/*__DATA__*/null", json.dumps(ut, ensure_ascii=False).replace("</", "<\\/")), encoding="utf-8")
 
-# Notiser: bara för händelser på senaste kursdagen i papperstestet
-if not pap:
-    print(f"Indexboost: papperstestet startar {a.start}, inga kursdagar än."); sys.exit(0)
+# Notiser: bara för händelser på senaste kursdagen i varje papperstest
 skickat = set(json.loads(STATE.read_text())) if STATE.exists() else set()
 nya = []
-for h in pap["handelser"]:
-    if h["dag"] != ds(dagar[-1]): continue
-    nid = f"{h['typ']}|{h['dag']}"
-    if h["typ"] == "köp i morgon":
-        orsaker = [x for x, ok in ((f"VIX {nf(h['vix'])}", h["vix"] > 30), (f"RSI(9) {nf(h['rsi'])}", h["rsi"] < 30)) if ok]
-        nya.append((nid, "Indexboost: öka till 2x i morgon",
-                    f"Signal ({', '.join(orsaker)}). Papper: köp 2x OMXS30 vid öppning i morgon, {H} handelsdagar, "
-                    f"stopp om OMXS30 stänger 7 % under inträdet. OMXS30 {nf(c.iloc[-1])}. Kolla köp/sälj-spread i ett bull X2 innan.", 4))
-    elif h["typ"] == "sälj i morgon":
-        inn = pap["inne"]
-        nya.append((nid, "Indexboost: tillbaka till 1x i morgon",
-                    f"{h['orsak'].capitalize()}. Papper: sälj 2x vid öppning i morgon. Inträde {nf(inn['inkurs'])}, OMXS30 nu "
-                    f"{nf(c.iloc[-1])} ({pc(inn['sedan'])}).", 4))
+CERT = {"omx": "bull OMX X2", "sp500": "bull S&P 500 X2", "ndx": "bull Nasdaq X2"}
+for nyckel, (namn, pap, c, dagar) in KORT.items():
+    if not pap:
+        print(f"Indexboost {namn}: papperstestet startar senare, inga kursdagar än."); continue
+    for h in pap["handelser"]:
+        if h["dag"] != ds(dagar[-1]): continue
+        nid = (f"{h['typ']}|{h['dag']}" if nyckel == "omx" else f"{nyckel}|{h['typ']}|{h['dag']}")
+        if h["typ"] == "köp i morgon":
+            orsaker = [x for x, ok in ((f"VIX {nf(h['vix'])}", h["vix"] > 30), (f"RSI(9) {nf(h['rsi'])}", h["rsi"] < 30)) if ok]
+            nya.append((nid, f"Indexboost {namn}: öka till 2x i morgon",
+                        f"Signal ({', '.join(orsaker)}). Papper: köp 2x {namn} vid öppning i morgon, {H} handelsdagar, "
+                        f"stopp om {namn} stänger 7 % under inträdet. {namn} {nf(c.iloc[-1])}. Kolla köp/sälj-spread i ett {CERT[nyckel]} innan.", 4))
+        elif h["typ"] == "sälj i morgon":
+            inn = pap["inne"]
+            nya.append((nid, f"Indexboost {namn}: tillbaka till 1x i morgon",
+                        f"{h['orsak'].capitalize()}. Papper: sälj 2x vid öppning i morgon. Inträde {nf(inn['inkurs'])}, {namn} nu "
+                        f"{nf(c.iloc[-1])} ({pc(inn['sedan'])}).", 4))
 nya = [x for x in nya if x[0] not in skickat]
 for nid, titel, text, prio in nya:
     print(f"[{prio}] {titel}\n    {text}")
