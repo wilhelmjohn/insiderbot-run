@@ -116,11 +116,13 @@ def dossier(d, t, kompakt=False):
     L.append(f"VOLYM senaste 20 d mot 6 mån: {f(o.Volume.tail(20).mean()/max(o.Volume.tail(126).mean(),1),2)}×; omsättning {f((c*o.Volume).tail(60).median()/1e6,1)} MSEK/dag")
     # finans
     rev, em = i.totalRevenue, fi["emission"]; ocf = np.nan if fi["ocf"] is None else fi["ocf"]
-    L.append(f"FINANS (kassa från Yahoo, kan släpa): kassa {f((fi['cash'] or np.nan)/1e6,0)} MSEK; operativt kassaflöde per år {f(ocf/1e6,0)} MSEK (källa {fi['kf_k']}); runway "
+    L.append(f"FINANS (kassa från Yahoo plus ev. emission efter rapporten, kan släpa): kassa {f((fi['cash'] or np.nan)/1e6,0)} MSEK; operativt kassaflöde per år {f(ocf/1e6,0)} MSEK (källa {fi['kf_k']}); runway "
              + (f"{fi['runway']:.0f} mån" if fi["runway"] is not None else "självfinansierad/okänd") + f"; skulder {f((i.totalDebt or np.nan)/1e6,0)} MSEK; omsättning {f((rev if pd.notna(rev) else np.nan)/1e6,0)} MSEK; "
              f"nettoresultat {f((i.netIncomeToCommon if pd.notna(i.netIncomeToCommon) else np.nan)/1e6,0)} MSEK; fler aktier 1 år {f(fi["utsp1"] if fi["utsp1"] is not None else np.nan,0)} %, 3 år {f(fi["utsp3"] if fi["utsp3"] is not None else np.nan,0)} %; analytiker {f(i.numberOfAnalystOpinions,0)} st, snittmål {f(i.targetMeanPrice,2)}")
     if fi["kvartal"]: L.append("KVARTAL operativt kassaflöde (BörsAPI): " + ", ".join(f"{k} {f(v,0)}" for k, v in fi["kvartal"]) + " MSEK")
-    if em is not None: L.append(f"EMISSION EFTER RAPPORTEN {em.Datum.date()}: {('cirka ' + f(fi['netto']/1e6,0) + ' MSEK') if fi['netto'] else 'netto okänt'}, ej i kassan ovan" + (f"; med den räcker kassan {fi['rw_em']:.0f} mån" if fi["rw_em"] else "") + f". {em.Not} {em.Kalla}")
+    if em is not None:
+        s_ = f"cirka {f(fi['netto']/1e6,0)} MSEK, inräknat i kassan ovan" + (f" (utan den räcker kassan {fi['rw_fore']:.0f} mån)" if fi["rw_fore"] else "") if fi["netto"] else "inte inräknad i kassan (netto okänt, eller redan med i en ny rapport)"
+        L.append(f"EMISSION {em.Datum.date()}: {s_}. {em.Not} {em.Kalla}")
     for a, b_ in fi["varn"]: L.append(f"KÄLLVARNING {a}: {b_}")
     if t in d["bo"].index:
         b = d["bo"].loc[t]

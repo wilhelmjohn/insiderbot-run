@@ -4,10 +4,11 @@ Källor i ordning:
 - Förbrukning: BörsAPI:s kvartalsrapporter (borsapi/rapporter/<ISIN>.json), de senaste fyra kvartalens operativa kassaflöde. Kvartal med
   orimliga värden sorteras bort. Alla fyra finns: det lägsta av summan och medianen × 4, så att en engångsintäkt inte döljer förbrukningen.
   Tre finns: det lägsta av medianen × 4 och Yahoo. Färre: Yahoo.
-- Kassa: Yahoo (tar med kortfristiga placeringar). Emissioner efter senaste rapporten visas separat och räknas INTE in i poängen.
+- Kassa: Yahoo (tar med kortfristiga placeringar). Emissioner efter senaste rapporten (Netto_MSEK) räknas in,
+  men bara så länge Yahoos kassa är densamma som när raden lades in (Kassa_fore_MSEK). Ändras den har en ny rapport kommit och pengarna finns redan där.
 - Antal aktier: Yahoo, eller bio_emissioner.csv när en ny emission inte har slagit igenom där.
 
-bio_emissioner.csv (handunderhållen, datarepot): Ticker,Datum,Aktier,Netto_MSEK,Galler_till,Kalla,Not
+bio_emissioner.csv (handunderhållen, datarepot): Ticker,Datum,Aktier,Netto_MSEK,Kassa_fore_MSEK,Galler_till,Kalla,Not
   Aktier = totalt antal aktier efter emissionen (tomt = använd Yahoo), Netto_MSEK = pengar in efter kostnader som inte finns i senaste rapporten,
   Galler_till = nästa rapport plus ca två veckor; därefter används raden inte och bygget skriver en KONTROLL-rad."""
 import json
@@ -60,7 +61,11 @@ def finans(t, i, isin, kurs, em=None):
         k_ = ymc / kurs / bsh
         if (k_ > 1.25 or k_ < 0.8) and not giltig: v.append(("Börsvärde osäkert", f"Yahoo och BörsAPI anger olika många aktier ({ymc / kurs / 1e6:.0f} mot {bsh / 1e6:.0f} miljoner). Kontrollera mot bolagets senaste besked."))
     cash, yocf = _nz(i.totalCash), _nz(i.operatingCashflow)
-    netto = (_nz(e.Netto_MSEK) or 0) * 1e6 if giltig else 0.0
+    rapport_kassa = cash; netto = (_nz(e.Netto_MSEK) or 0) * 1e6 if giltig else 0.0
+    if netto:
+        kf = _nz(e.Kassa_fore_MSEK)
+        if cash is None or kf is None or abs(cash / 1e6 - kf) > max(0.5, 0.01 * kf): netto = 0.0   # ny rapport: undvik att räkna pengarna dubbelt
+        else: cash += netto
     q = [x[1] * 1e6 for x in kv]
     bocf = min(sum(q), float(np.median(q)) * 4) if len(q) == 4 else None
     if len(q) == 3:
@@ -74,12 +79,12 @@ def finans(t, i, isin, kurs, em=None):
     sj = ocf is not None and ocf > 0
     burn = -ocf if ocf is not None and ocf < 0 else None
     rw = round(cash / burn * 12, 1) if cash is not None and burn else None
-    rw_em = round((cash + netto) / burn * 12, 1) if cash is not None and burn and netto else None
+    rw_fore = round(rapport_kassa / burn * 12, 1) if rapport_kassa is not None and burn and netto else None
     u1, u3 = _nz(i.Utspadning_1ar), _nz(i.Utspadning_3ar)
     if eakt and bsh1:
         ny1 = eakt / bsh1                                                                  # mot antalet i rapporten ett år tidigare
         if u3 is not None and u1 is not None: u3 = round((ny1 * (1 + u3 / 100) / (1 + u1 / 100) - 1) * 100, 1)
         u1 = round((ny1 - 1) * 100, 1)
     if bort: v.append(("Kvartal bortsorterat", f"{bort} kvartal i BörsAPI hade orimliga belopp och räknas inte med."))
-    return dict(mc=mc, utsp1=u1, utsp3=u3, netto=netto, rw_em=rw_em, aktier=eakt or ysh, akt_k=akt_k, cash=cash, ocf=ocf, kf_k=kf_k, sjalvfin=bool(sj), burn=burn, runway=rw, varn=v, emission=e if giltig else None,
+    return dict(mc=mc, utsp1=u1, utsp3=u3, netto=netto, rapport_kassa=rapport_kassa, rw_fore=rw_fore, aktier=eakt or ysh, akt_k=akt_k, cash=cash, ocf=ocf, kf_k=kf_k, sjalvfin=bool(sj), burn=burn, runway=rw, varn=v, emission=e if giltig else None,
                 utgangen=e is not None and not giltig, kvartal=kv, bort=bort, bsh=bsh, period=per)

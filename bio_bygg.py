@@ -189,7 +189,7 @@ def main():
         fonster_p, fonster_t = katalysatorfonster(besked, plan)
         sweet = bool(besked is not None and 45 <= besked <= 70 and ev0 is not None and ev0.get("fas") in ("Fas 2", "Fas 3"))
         z = dict(t=t, namn=re.sub(r"\s*\(publ\.?\)", "", str(i.longName)).strip(), industri=i.industry, mc=round(fi["mc"] / 1e9, 2), akt_k=fi["akt_k"], kf_k=fi["kf_k"], fvarn=[dict(l=a, t=b_) for a, b_ in fi["varn"]],
-                 em=None if fi["emission"] is None else dict(d=str(fi["emission"].Datum.date()), n=round(fi["netto"] / 1e6), rw=fi["rw_em"], l=fi["emission"].Kalla, x=re.sub(r"(\d)\.(\d)", r"\1,\2", str(fi["emission"].Not))), kurs=round(last, 2),
+                 em=None if fi["emission"] is None or (not fi["netto"] and pd.notna(fi["emission"].Netto_MSEK)) else dict(d=str(fi["emission"].Datum.date()), n=round(fi["netto"] / 1e6), rw0=fi["rw_fore"], k0=None if fi["rapport_kassa"] is None else round(fi["rapport_kassa"] / 1e6), l=fi["emission"].Kalla, x=re.sub(r"(\d)\.(\d)", r"\1,\2", str(fi["emission"].Not))), kurs=round(last, 2),
                  d1=round(ret(1), 1), ret20=round(ret(20), 1), ret60=round(ret(60), 1), ret250=round(ret(250), 1),
                  fran_topp=round((last / hi52 - 1) * 100, 1), over_botten=round((last / lo52 - 1) * 100, 1), oms=round(oms, 2), volspik=None if vr is None else round(vr, 1),
                  cash=None if cash is None else round(cash / 1e6), burn=None if burn is None else round(burn / 1e6), runway=runway, sjalvfin=bool(sjalvfin),
@@ -209,7 +209,7 @@ def main():
         z["vad"] = int(round(sum(PV.values()))); z["nar"] = int(round(sum(PN.values()))); z["samlad"] = int(round((z["vad"] * z["nar"]) ** 0.5))
         W, U = list(sW), list(sU)
         W += [(a, b_, "mjuk") for a, b_ in fi["varn"] if a != "Kvartal bortsorterat"]
-        em_t = f" Emissionen {z['em']['d']} gav cirka {z['em']['n']} MSEK som inte räknas in här." + (f" Med den räcker kassan cirka {z['em']['rw']:.0f} månader." if z["em"]["rw"] else "") if z["em"] and z["em"]["n"] else ""
+        em_t = f" Emissionen {z['em']['d']} på cirka {z['em']['n']} MSEK är inräknad." if z["em"] and z["em"]["n"] else ""
         tk = z["tek"]
         if runway is not None and runway < 6: W.append(("Kassa räcker " + (f"{runway:.0f} mån" if runway >= 1 else "<1 mån"), "Under 6 månaders kassa: akut emission, ofta med stor rabatt, är mycket sannolik." + em_t, "hard"))
         elif runway is not None and runway < 9: W.append((f"Kassa räcker {runway:.0f} mån", "6-9 månaders kassa: nyemission är sannolik inom kort och brukar ske till rabatt." + em_t, "hard"))
