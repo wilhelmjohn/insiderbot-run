@@ -103,7 +103,7 @@ def sf_data(t, SFT, SFS, dsf):
     x = SFT.get(t)
     if not x: return None
     alder = int((IDAG - pd.Timestamp(x["uppdaterad"])).days)
-    r = dict(kort=x["kort"], tolk_kort=x.get("tolk_kort", ""), bild=x["bild"], belagt=x["belagt"], tolkning=x["tolkning"], bevaka=x.get("bevaka", []), kallor=x["kallor"], upd=x["uppdaterad"], alder=alder, ny=None, stale=False)
+    r = dict(kort=x["kort"], tolk_kort=x.get("tolk_kort", ""), bild=x["bild"], belagt=x["belagt"], tolkning=x["tolkning"], bevaka=x.get("bevaka", []), kallor=x["kallor"], upd=x["uppdaterad"], forum=x.get("forum", ""), forum_k=x.get("forum_kallor", []), forum_upd=x.get("forum_uppdaterad", ""), alder=alder, ny=None, stale=False)
     s = SFS.get(t)
     if not s: return r
     n = bio_sf.nytt_sedan(dsf, t, s, alder)

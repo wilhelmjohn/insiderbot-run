@@ -3,7 +3,9 @@
   python bio_sf.py behov [--max N]     vilka bolag som behöver ny text och varför (kursrörelse, nya pressmeddelanden, insyn, ålder)
   python bio_sf.py dossier [--kompakt] T [T ...]   underlag per bolag: kurs mot sektorn, största dagsrörelser, pressmeddelanden, rapportutdrag,
                                        insyn, kassa, pipeline och katalysatorer. "alla" ger samtliga bolag.
-  python bio_sf.py spara T             läser JSON på stdin (kort, tolk_kort, bild, belagt, tolkning, bevaka, kallor) och sparar i bio_sammanfattning.json
+  python bio_sf.py spara T             läser JSON på stdin (kort, tolk_kort, bild, belagt, tolkning, bevaka, kallor, forum, forum_kallor) och sparar i bio_sammanfattning.json
+  python bio_sf.py forumbehov [--max N] vilka bolag som saknar forumstycke eller har ett som är äldre än 14 dagar
+  python bio_sf.py forum T             läser JSON på stdin (forum, forum_kallor) och byter bara forumstycket; övrig text och state rörs inte
   python bio_sf.py kontroll            validerar att alla bolag har en text och att fälten följer reglerna
 
 Texterna ligger i bio_sammanfattning.json (det som visas på sidan). Vad som redan beaktats (pressmeddelanden, insynsrader, kurs vid skrivtillfället)
@@ -17,8 +19,17 @@ TEXT = HER / "bio_sammanfattning.json"
 STATE = HER / "bio_sf_state.json"
 IDAG = pd.Timestamp.now(tz="Europe/Stockholm").tz_localize(None).normalize()
 STARK = {"FDA", "Studieresultat", "Emission", "Avtal", "Godkännande", "Varning", "Insiderinfo", "Notering"}
+# Pressmeddelanden utan flagga som ändå räknas som viktiga (rubriken), och rutinmeddelanden som aldrig gör det (ändrat 2026-12-26: tidigare krävdes flagga)
+VIKTIG = re.compile(r"doser|dosing|dosed|first patient|first participant|första patient|första deltagar|clinical data|kliniska (?:data|resultat)|study results|top-?line|toppdata|fas \d|phase \d|orphan|särläkemedel|"
+                    r"\bCEO\b|chief executive|\bvd\b|verkställande direktör|agreement|överenskommelse|\bavtal|acqui|förvärv|\bbud\b|licens|licen[cs]e|reimbursement|subvention|\blån\b|\bloan\b|"
+                    r"approv|godkän|submi|lämnar in|lämnat in|designation|avbryt|terminat|discontinu", re.I)
+RUTIN = re.compile(r"inbjud|invit|to present\b|presenterar på|presenterar vid|deltar (?:på|vid)|participate|valbered|nomination committee|kallelse|notice of|kommuniké från|bulletin|antal aktier|number of shares|"
+                   r"abstract|styrelse(?!ordf)|board of directors|incentive program|incitamentsprogram|redeye|biostock|analyst", re.I)
+# Gränser för när en text ska skrivas om (sänkta 2026-12-26 på Wilhelms begäran; inom parentes det som gällde före)
+OMSKRIV = dict(kurs=10, dag=7, kop=100_000, sal=250_000, alder=21)   # (15 %, 10 %, 250 kSEK, 500 kSEK, 35 dagar)
+FORUM_ALDER = 14
 RAPPORT = re.compile(r"delårs|bokslut|interim|year-end|quarter|kvartal|halvårs", re.I)
-GRANS = dict(kort=(60, 300), tolk_kort=(60, 300), bild=(120, 900), tolkning=(40, 1000), belagt_n=(2, 7), belagt_len=(15, 330), bevaka_n=(1, 3), bevaka_len=(15, 200))
+GRANS = dict(kort=(60, 300), tolk_kort=(60, 300), bild=(120, 900), tolkning=(40, 1000), belagt_n=(2, 7), belagt_len=(15, 330), bevaka_n=(1, 3), bevaka_len=(15, 200), forum=(60, 1000))
 FORBJUDET = re.compile(r"\b(köp nu|sälj nu|bör köpa|bör sälja|rekommenderar (?:att )?(?:köpa|sälja)|köpläge|säkert köp|kan inte förlora)\b", re.I)
 
 def las():
@@ -48,7 +59,9 @@ def f(x, d=1):
     return "–" if x is None or (isinstance(x, float) and np.isnan(x)) else f"{x:,.{d}f}".replace(",", " ").replace(".", ",")
 
 def pmstark(r):
-    return bool(STARK & set(x for x in str(r.Flagga).split(",") if x)) or bool(RAPPORT.search(r.Rubrik))
+    if STARK & set(x for x in str(r.Flagga).split(",") if x): return True
+    if RUTIN.search(r.Rubrik): return False
+    return bool(RAPPORT.search(r.Rubrik) or VIKTIG.search(r.Rubrik))
 
 def insynsrader(d, t, sedan):
     isin = d["tm"].ISIN.get(t)
@@ -165,14 +178,14 @@ def nytt_sedan(d, t, s, alder=0):
         tot = float((c.iloc[-1] / s["kurs"] - 1) * 100)
         dag = (c.pct_change() * 100)[c.index > sedan]
         if len(dag): dagd = dag.abs().idxmax(); dagx = float(dag.loc[dagd])
-        if abs(tot) >= 15: skal.append(f"kurs {f(tot,0)} % sedan {s['datum']}"); poang += 8 + abs(tot) / 10
-        if dagx is not None and abs(dagx) >= 10: skal.append(f"dagsrörelse {f(dagx,0)} % {dagd.date()}"); poang += 6
+        if abs(tot) >= OMSKRIV["kurs"]: skal.append(f"kurs {f(tot,0)} % sedan {s['datum']}"); poang += 8 + abs(tot) / 10
+        if dagx is not None and abs(dagx) >= OMSKRIV["dag"]: skal.append(f"dagsrörelse {f(dagx,0)} % {dagd.date()}"); poang += 6
     ins = insynsrader(d, t, sedan - pd.Timedelta(days=3))
     ins = ins[~ins.id.isin(s.get("insyn", []))]
     kop = float(ins[ins.Karaktär == "Förvärv"].belopp.sum()) if len(ins) else 0.0
     sal = float(ins[ins.Karaktär == "Avyttring"].belopp.sum()) if len(ins) else 0.0
-    if kop >= 250_000 or sal >= 500_000: skal.append(f"nya insynsaffärer: köp {f(kop/1e3,0)} kSEK, sälj {f(sal/1e3,0)} kSEK"); poang += 5
-    if alder >= 35: skal.append(f"texten är {alder} dagar gammal"); poang += 3 + alder / 30
+    if kop >= OMSKRIV["kop"] or sal >= OMSKRIV["sal"]: skal.append(f"nya insynsaffärer: köp {f(kop/1e3,0)} kSEK, sälj {f(sal/1e3,0)} kSEK"); poang += 5
+    if alder >= OMSKRIV["alder"]: skal.append(f"texten är {alder} dagar gammal"); poang += 3 + alder / 30
     return dict(sedan=sedan, ny=ny, nys=nys, tot=tot, dagx=dagx, dagd=dagd, ins=ins, kop=kop, sal=sal, skal=skal, poang=poang, kurs_nu=float(c.iloc[-1]), kurs_dag=c.index[-1])
 
 def behov(d, maxn=99):
@@ -189,8 +202,30 @@ def behov(d, maxn=99):
     ut.sort(key=lambda x: -x[0])
     return ut[:maxn]
 
+def forumbehov(d, maxn=99):
+    tx = jlas(TEXT); ut = []
+    for t in d["tick"]:
+        if t not in tx: continue
+        u = tx[t].get("forum_uppdaterad"); al = (IDAG - pd.Timestamp(u)).days if u and tx[t].get("forum") else None
+        if al is None: ut.append((999, t, "forumstycke saknas"))
+        elif al >= FORUM_ALDER: ut.append((al, t, f"forumstycket är {al} dagar gammalt"))
+    ut.sort(key=lambda x: -x[0])
+    return ut[:maxn]
+
+def kontrollera_forum(x):
+    fel = []; v = x.get("forum"); a, b = GRANS["forum"]
+    if not isinstance(v, str) or not a <= len(v.strip()) <= b: return [f"forum ska vara en text på {a}-{b} tecken (har {len(v) if isinstance(v, str) else 0}); skriv att inget hittades om det är så"]
+    if "\n" in v: fel.append("forum får inte innehålla radbrytningar")
+    if FORBJUDET.search(v): fel.append("forum innehåller råd om köp/sälj: skriv beskrivande")
+    kl = x.get("forum_kallor", [])
+    if not isinstance(kl, list) or len(kl) > 6: fel.append("forum_kallor ska vara 0-6 par [titel, url]")
+    else:
+        for k in kl:
+            if not (isinstance(k, list) and len(k) == 2 and isinstance(k[1], str) and k[1].startswith("https://") and str(k[0]).strip()): fel.append(f"ogiltig forumkälla: {k}")
+    return fel
+
 def kontrollera(x, ticker=None):
-    fel = []
+    fel = kontrollera_forum(x) if x.get("forum") else []
     for k in ("kort", "tolk_kort", "bild", "tolkning"):
         v = x.get(k)
         if not isinstance(v, str) or not v.strip(): fel.append(f"{k} saknas"); continue
@@ -220,16 +255,25 @@ def kontrollera(x, ticker=None):
 def spara(d, t):
     x = json.loads(sys.stdin.read())
     if t not in d["tick"]: sys.exit(f"{t} finns inte i bio_tickers.txt")
-    fel = kontrollera(x)
+    fel = kontrollera(x) + ([] if x.get("forum") else ["forum saknas (vad som sägs på Placeras forum och X)"])
     if fel: sys.exit("Sparades inte:\n- " + "\n- ".join(fel))
     c = d["p"][t].dropna(); tx, st = jlas(TEXT), jlas(STATE)
     tx[t] = dict(kort=x["kort"].strip(), tolk_kort=x["tolk_kort"].strip(), bild=x["bild"].strip(), belagt=[s.strip() for s in x["belagt"]], tolkning=x["tolkning"].strip(),
-                 bevaka=[s.strip() for s in x["bevaka"]], kallor=x["kallor"], uppdaterad=str(IDAG.date()))
+                 bevaka=[s.strip() for s in x["bevaka"]], kallor=x["kallor"], uppdaterad=str(IDAG.date()),
+                 forum=x["forum"].strip(), forum_kallor=x.get("forum_kallor", []), forum_uppdaterad=str(IDAG.date()))
     pm = d["pm"][d["pm"].Ticker == t]
     ins = insynsrader(d, t, IDAG - pd.Timedelta(days=200))
     st[t] = dict(datum=str(c.index[-1].date()), kurs=round(float(c.iloc[-1]), 3), pm=sorted(set(pm.Lank.tolist())), insyn=sorted(set(ins.id.tolist())))
     jskriv(TEXT, tx); jskriv(STATE, st)
     print(f"{t}: sparad ({len(tx[t]['kort'])}+{len(tx[t]['bild'])} tecken), kurs {st[t]['kurs']} {st[t]['datum']}")
+
+def spara_forum(t):
+    x = json.loads(sys.stdin.read()); tx = jlas(TEXT)
+    if t not in tx: sys.exit(f"{t} har ingen sammanfattning att lägga forumstycket i")
+    fel = kontrollera_forum(x)
+    if fel: sys.exit("Sparades inte:\n- " + "\n- ".join(fel))
+    tx[t].update(forum=x["forum"].strip(), forum_kallor=x.get("forum_kallor", []), forum_uppdaterad=str(IDAG.date()))
+    jskriv(TEXT, tx); print(f"{t}: forumstycke sparat ({len(tx[t]['forum'])} tecken)")
 
 def main():
     a = sys.argv[1:]
@@ -242,8 +286,13 @@ def main():
             for e in kontrollera(tx[t]): print(f"{t}: {e}"); bad += 1
         print(f"{len(tick) - len([t for t in tick if t not in tx])} av {len(tick)} bolag har text, {bad} fel")
         sys.exit(1 if bad else 0)
+    if cmd == "forum": spara_forum(rest[0]); return
     d = las()
-    if cmd == "behov":
+    if cmd == "forumbehov":
+        r = forumbehov(d, int(rest[rest.index("--max") + 1]) if "--max" in rest else 99)
+        for _, t, s in r: print(f"{t}: {s}")
+        print(f"{len(r)} bolag i listan" if r else "Inget forumstycke behöver uppdateras")
+    elif cmd == "behov":
         n = int(rest[rest.index("--max") + 1]) if "--max" in rest else 99
         r = behov(d, n)
         for _, t, s in r: print(f"{t}: " + "; ".join(s))
