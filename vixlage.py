@@ -1,0 +1,102 @@
+"""VIX-läge: när är det läge att vara kort VIX-terminer (t.ex. Vontobels mini future short VIX, hävstång ca 0,5)?
+
+  python vixlage.py [--prov]
+
+Regel (test 2026-12-26, projektdokumentet claude/vix-test.md):
+  Inne (kort VIX, ca −0,5x) när VIX stänger under VIX3M (terminskurvan lutar uppåt, lugnt läge).
+  Ute när VIX stänger på eller över VIX3M (oro, kurvan vänder). Beslut efter USA-stängning, handla nästa dag.
+Facit 2011– räknas med VIXY (korta VIX-terminer) som ersättning: −0,5x dagligen, 0,95 % avgift/år, 0,3 % spread per byte.
+Skriver vixlage.json och vixlage.html (från vixlage_mall.html). Notis via notis.py när läget byts;
+senast skickat läge sparas i vixlage_notis.json. Utan NTFY_TOPIC skickas inget.
+"""
+import argparse, json, os, subprocess, sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yfinance as yf
+
+EXP, AVG, SPREAD = 0.5, 0.0095, 0.003
+LANK = os.environ.get("VIXLAGE_LANK", "https://claude.ai/artifact/N93QqnSitPQVpk8WvxXCZp")
+STATE = Path("vixlage_notis.json")
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--prov", action="store_true")
+a = ap.parse_args()
+
+
+def hamta(tk, start="2010-06-01"):
+    h = yf.Ticker(tk).history(start=start, auto_adjust=True)
+    h.index = h.index.tz_localize(None).normalize()
+    return h["Close"].dropna()
+
+
+vix, v3, vixy, spx = hamta("^VIX"), hamta("^VIX3M"), hamta("VIXY"), hamta("^GSPC")
+df = pd.DataFrame({"vix": vix, "v3": v3}).dropna()
+df = df.join(vixy.rename("vixy")).join(spx.rename("spx")).ffill().dropna()
+df["kvot"] = df.vix / df.v3
+df["inne"] = df.kvot < 1
+ds = lambda t: t.strftime("%Y-%m-%d")
+
+# facit
+r = df.vixy.pct_change().fillna(0).values
+pos = np.where(df.inne.shift(1, fill_value=False).values, -EXP, 0.0)
+byte = np.r_[0, np.abs(np.diff(pos)) > 0]
+dag = pos * r - np.abs(pos) * AVG / 252 - byte * SPREAD * EXP
+eq = np.cumprod(1 + dag)
+ix = (df.spx / df.spx.iloc[0]).values
+yrs = (df.index[-1] - df.index[0]).days / 365.25
+dd = lambda e: float((e / np.maximum.accumulate(e) - 1).min())
+s_eq = pd.Series(eq, index=df.index); s_ix = pd.Series(ix, index=df.index)
+ye_s, ye_i = s_eq.groupby(s_eq.index.year).last(), s_ix.groupby(s_ix.index.year).last()
+ar = pd.DataFrame({"strategi": ye_s / ye_s.shift(1).fillna(1.0) - 1, "index": ye_i / ye_i.shift(1).fillna(1.0) - 1})
+sammanf = {"fran": ds(df.index[0]), "strategi_ar": round(eq[-1] ** (1 / yrs) - 1, 4), "index_ar": round(ix[-1] ** (1 / yrs) - 1, 4),
+           "strategi_dd": round(dd(eq), 4), "index_dd": round(dd(ix), 4), "byten_ar": round(byte.sum() / yrs, 1),
+           "andel_inne": round(float(df.inne.mean()), 3), "forlustar": int((ar.strategi < 0).sum()), "ar": len(ar)}
+
+# byten (lägesändringar på stängning)
+ch = df.inne.ne(df.inne.shift(1)) & df.index.to_series().gt(df.index[0])
+byten = [{"dag": ds(t), "till": "inne" if df.inne.loc[t] else "ute", "vix": round(float(df.vix.loc[t]), 2),
+          "v3": round(float(df.v3.loc[t]), 2), "kvot": round(float(df.kvot.loc[t]), 3)} for t in df.index[ch]]
+sista = df.iloc[-1]
+sedan = byten[-1]["dag"] if byten else ds(df.index[0])
+n = 520
+serie = [[ds(t), round(float(x.vix), 2), round(float(x.v3), 2), round(float(x.kvot), 3), int(bool(x.inne))]
+         for t, x in df.iloc[-n:].iterrows()]
+kurva = [[ds(t), round(float(e), 4), round(float(i), 4)] for t, e, i in zip(df.index[::5], eq[::5], ix[::5])]
+kurva.append([ds(df.index[-1]), round(float(eq[-1]), 4), round(float(ix[-1]), 4)])
+ut = {"uppdaterad": ds(df.index[-1]), "lage": "inne" if sista.inne else "ute", "bytte_idag": bool(byten and byten[-1]["dag"] == ds(df.index[-1])),
+      "sedan": sedan, "vix": round(float(sista.vix), 2), "v3": round(float(sista.v3), 2), "kvot": round(float(sista.kvot), 3),
+      "facit": sammanf, "ar": [[int(y), round(float(x.strategi), 4), round(float(x["index"]), 4)] for y, x in ar.iterrows()],
+      "byten": byten[-16:], "serie": serie, "kurva": kurva,
+      "regler": {"exponering": EXP, "avgift": AVG, "spread": SPREAD}}
+print(json.dumps({k: ut[k] for k in ("uppdaterad", "lage", "bytte_idag", "sedan", "vix", "v3", "kvot", "facit")}, ensure_ascii=False))
+if a.prov:
+    sys.exit(0)
+Path("vixlage.json").write_text(json.dumps(ut, ensure_ascii=False, indent=1))
+mall = Path("vixlage_mall.html")
+if mall.exists():
+    Path("vixlage.html").write_text(mall.read_text(encoding="utf-8").replace(
+        "/*__DATA__*/null", json.dumps(ut, ensure_ascii=False).replace("</", "<\\/")), encoding="utf-8")
+
+# notis vid lägesbyte
+st = json.loads(STATE.read_text()) if STATE.exists() else None
+nu = {"lage": ut["lage"], "dag": ut["sedan"]}
+if st is None:
+    STATE.write_text(json.dumps(nu)); print("VIX-läge: första körningen, ingen notis."); sys.exit(0)
+if st.get("lage") == nu["lage"]:
+    print("VIX-läge: oförändrat", nu["lage"]); sys.exit(0)
+kv = f"VIX {ut['vix']:.2f} mot VIX3M {ut['v3']:.2f} (kvot {ut['kvot']:.2f})".replace(".", ",")
+if nu["lage"] == "inne":
+    titel, text = "VIX-läge: in i kort VIX i morgon", f"VIX har gått under VIX3M igen, lugnt läge. {kv}. Regeln: köp kort VIX (t.ex. MFS VIX VT155, hävstång ca 0,5) i morgon. Kolla spreaden och avståndet till stop-loss."
+else:
+    titel, text = "VIX-läge: ut ur kort VIX i morgon", f"VIX har gått över VIX3M, oron stiger. {kv}. Regeln: sälj kort VIX i morgon."
+print(titel, "|", text)
+topic = os.environ.get("NTFY_TOPIC", "").strip()
+ok = True
+if topic:
+    arg = [sys.executable, "notis.py", "--sida", text, "--titel", titel, "--prio", "4"]
+    if LANK: arg += ["--lank", LANK, "--knapp", "Öppna VIX-läge"]
+    ok = subprocess.run(arg).returncode == 0
+if ok:
+    STATE.write_text(json.dumps(nu))

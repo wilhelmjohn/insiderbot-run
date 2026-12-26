@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIX-läge</title>
+<meta name="claude:search" content="Visar när det är läge att vara kort VIX-terminer: VIX mot VIX3M de senaste två åren med perioder inne och ute, dagens läge, senaste bytena och hur regeln gått sedan 2011 mot S&amp;P 500. Underlag för Vontobels mini future short VIX på Nordnet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f6f6f7,#1c1d20);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#cfd1d5,#2c2e33);--acc:#ff4f00;--acc2:light-dark(#2b2d31,#c9ccd1);--in:light-dark(#1b7a45,#5fcf8c);--up:light-dark(#1b7a45,#5fcf8c);--dn:light-dark(#b33a2e,#f08a80);--band:light-dark(rgba(255,79,0,.14),rgba(255,79,0,.22));--v3:light-dark(#3b6fd6,#7fa6f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-inline:max(16px,env(safe-area-inset-left,0px));padding-block:20px 48px}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1{font-weight:600;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-weight:600;font-size:20px;margin:0 0 4px;text-wrap:balance}
+.mut{color:var(--mute);font-size:14px}
+.n{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+section{display:flex;flex-direction:column;gap:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-weight:500;color:var(--mute)}
+.pos{color:var(--up)}.neg{color:var(--dn)}
+.state{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+.big{font-size:clamp(26px,5vw,38px);font-weight:600;line-height:1.1}
+.big.in{color:var(--in)}.big.out{color:var(--acc)}
+.chart{background:var(--card);border-radius:10px;padding:12px 8px 6px;position:relative}
+.chart svg{display:block;width:100%}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);padding:0 8px}
+.sw{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k{background:var(--card);border-radius:10px;padding:12px 14px}
+.k b{display:block;font-size:24px;font-weight:500}
+.k span{font-size:13px;color:var(--mute)}
+ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+</style></head><body><main>
+
+<section>
+  <div><h1>VIX-läge</h1><div class="mut" id="upd">Kort VIX när VIX ligger under VIX3M</div></div>
+  <div class="state"><span class="big" id="lage"></span><span class="mut" id="lage2"></span></div>
+</section>
+
+<section>
+  <h2>Senaste två åren</h2>
+  <div class="mut">Orange fält = ute (VIX på eller över VIX3M). Övrig tid = inne, kort VIX.</div>
+  <div class="chart" id="c1"><svg id="yr" height="360" role="img" aria-label="VIX och VIX3M senaste två åren med perioder ute markerade"></svg>
+    <div class="lgd"><span><i class="sw" style="background:var(--ink)"></i>VIX</span><span><i class="sw" style="background:var(--v3)"></i>VIX3M</span><span><i class="sw" style="background:var(--band)"></i>Ute</span><span>Nedre fältet: VIX delat med VIX3M, gräns 1</span></div>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+</section>
+
+<section>
+  <h2>Senaste bytena</h2>
+  <div class="scroll"><table id="bytab"></table></div>
+</section>
+
+<section>
+  <h2 id="fach">Regeln sedan 2011</h2>
+  <div class="mut">Kort VIX-terminer med ca 0,5x hävstång, räknat med fonden VIXY: 0,95 % avgift per år och 0,3 % spread per byte. Byte dagen efter signalen. Jämförs med S&amp;P 500 utan utdelningar.</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="chart"><svg id="eq" height="260" role="img" aria-label="Regeln mot S&amp;P 500 sedan 2011, logaritmisk skala"></svg>
+    <div class="lgd"><span><i class="sw" style="background:var(--in)"></i>Regeln</span><span><i class="sw" style="background:var(--acc2)"></i>S&amp;P 500</span><span>Logaritmisk skala, 1 = start</span></div>
+  </div>
+  <div class="scroll"><table id="artab"></table></div>
+</section>
+
+<section>
+  <h2>Regler och produkt</h2>
+  <ul class="rules">
+    <li>Inne (kort VIX) när VIX stänger under VIX3M. Ute när VIX stänger på eller över VIX3M. Beslut efter USA-stängning, byt nästa dag. Notis kommer när läget byts.</li>
+    <li>Byten: i snitt 12–13 per år, alltså ungefär sex gånger in och ut.</li>
+    <li>På Nordnet: Vontobels mini future short på VIX-terminen med låg hävstång, t.ex. MFS VIX VT155 (DE000VK30XC5, hävstång ca 0,5, stop-loss 41,20 USD). Ingen daglig omviktning.</li>
+    <li>Risk: når VIX-terminen stop-loss-nivån slås produkten ut, och återbetalningen kan bli liten eller noll (en liknande produkt slogs ut 8 april 2025). De värsta dagarna i facit var −12 till −17 % för hela positionen.</li>
+    <li>Kort VIX är att sälja försäkring mot börsras: förlusterna kommer samtidigt som börsen faller.</li>
+  </ul>
+  <div class="mut">Det här är ett papperstest, ingen köp- eller säljrekommendation.</div>
+</section>
+
+<script>
+{
+const D=/*__DATA__*/null;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(x,d=2)=>x==null?'–':x.toFixed(d).replace('.',',').replace('-','−');
+const pc=(x,d=1)=>x==null?'–':(x>0?'+':x<0?'−':'±')+Math.abs(x*100).toFixed(d).replace('.',',')+' %';
+const cls=x=>x>0?'pos':x<0?'neg':'';
+const MON=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+const dd=s=>`${+s.slice(8,10)} ${MON[+s.slice(5,7)-1]}`;
+const ddy=s=>`${dd(s)} ${s.slice(0,4)}`;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+$('upd').textContent=`Uppdaterad ${ddy(D.uppdaterad)} · kort VIX när VIX ligger under VIX3M · papperstest`;
+const inne=D.lage==='inne';
+$('lage').textContent=(D.bytte_idag?(inne?'In i morgon: ':'Ut i morgon: '):'')+(inne?'Inne, kort VIX':'Ute');
+$('lage').classList.add(inne?'in':'out');
+$('lage2').textContent=`${D.bytte_idag?'Bytte i dag':'Sedan '+ddy(D.sedan)}. VIX ${nf(D.vix)} mot VIX3M ${nf(D.v3)}, kvot ${nf(D.kvot)}.`;
+
+const rad=b=>`<tr><td>${ddy(b.dag)}</td><td>${b.till==='inne'?'In':'Ut'}</td><td class="n">${nf(b.vix)}</td><td class="n">${nf(b.v3)}</td><td class="n">${nf(b.kvot)}</td></tr>`;
+$('bytab').innerHTML='<thead><tr><th>Dag</th><th>Byte</th><th>VIX</th><th>VIX3M</th><th>Kvot</th></tr></thead><tbody>'+D.byten.slice().reverse().map(rad).join('')+'</tbody>';
+
+const F=D.facit;
+$('fach').textContent=`Regeln sedan ${F.fran.slice(0,4)}: ${pc(F.strategi_ar)} per år mot ${pc(F.index_ar)} för S&P 500`;
+$('kpis').innerHTML=[[pc(F.strategi_ar),'per år, regeln'],[pc(F.index_ar),'per år, S&P 500'],[pc(F.strategi_dd,0),'största fall, regeln'],[pc(F.index_dd,0),'största fall, S&P 500'],[Math.round(F.andel_inne*100)+' %','av tiden inne'],[F.forlustar+' av '+F.ar,'år med förlust']]
+ .map(([b,t])=>`<div class="k"><b class="n">${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+$('artab').innerHTML='<thead><tr><th>År</th><th>Regeln</th><th>S&amp;P 500</th></tr></thead><tbody>'+D.ar.slice().reverse().map(([y,s,i])=>`<tr><td>${y}${y==new Date(D.uppdaterad).getFullYear()?' (hittills)':''}</td><td class="n ${cls(s)}">${pc(s)}</td><td class="n ${cls(i)}">${pc(i)}</td></tr>`).join('')+'</tbody>';
+
+function yr(){
+  const svg=$('yr'),W=svg.clientWidth,S=D.serie,n=S.length,L=40,R=10,T1=8,B1=230,T2=252,B2=338;
+  const x=i=>L+(W-L-R)*i/(n-1), bw=(W-L-R)/(n-1);
+  const vals=S.flatMap(r=>[r[1],r[2]]);const lo=Math.max(0,Math.min(...vals)-2),hi=Math.max(...vals)+2;
+  const y=v=>B1-(B1-T1)*(v-lo)/(hi-lo);
+  const kl=Math.min(0.6,...S.map(r=>r[3])),kh=Math.max(1.3,...S.map(r=>r[3]));
+  const yk=v=>B2-(B2-T2)*(v-kl)/(kh-kl);
+  let s='';
+  S.forEach((r,i)=>{if(!r[4]) s+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${T1}" width="${Math.max(1.2,bw).toFixed(2)}" height="${B2-T1}" fill="${css('--band')}"/>`});
+  for(const t of [10,15,20,25,30,40,50,60].filter(t=>t>lo&&t<hi)) s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--line')}"/><text x="${L-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${t}</text>`;
+  s+=`<polyline fill="none" stroke="${css('--v3')}" stroke-width="1.6" stroke-linejoin="round" points="${S.map((r,i)=>x(i).toFixed(1)+','+y(r[2]).toFixed(1)).join(' ')}"/>`;
+  s+=`<polyline fill="none" stroke="${css('--ink')}" stroke-width="1.6" stroke-linejoin="round" points="${S.map((r,i)=>x(i).toFixed(1)+','+y(r[1]).toFixed(1)).join(' ')}"/>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${yk(1)}" y2="${yk(1)}" stroke="${css('--acc')}" stroke-width="1.5"/><text x="${L-6}" y="${yk(1)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">1</text>`;
+  s+=`<text x="${L-6}" y="${yk(kl)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${nf(kl,1)}</text>`;
+  s+=`<polyline fill="none" stroke="${css('--ink')}" stroke-width="1.3" points="${S.map((r,i)=>x(i).toFixed(1)+','+yk(r[3]).toFixed(1)).join(' ')}"/>`;
+  s+=`<text x="${L+4}" y="${T2+10}" font-size="12" fill="${css('--mute')}">VIX / VIX3M</text>`;
+  let last=-1e9;S.forEach((r,i)=>{const m=r[0].slice(5,7);if(i&&m!==S[i-1][0].slice(5,7)&&x(i)-last>(m==='01'?52:38)&&x(i)<W-30){last=x(i);s+=`<text x="${x(i)}" y="356" font-size="11" text-anchor="middle" fill="${css('--mute')}">${MON[+m-1]}${m==='01'?' '+r[0].slice(2,4):''}</text>`}});
+  s+=`<line id="hov" x1="0" x2="0" y1="${T1}" y2="${B2}" stroke="${css('--mute')}" visibility="hidden"/>`;
+  svg.innerHTML=s;
+  const tip=$('tip'),hov=svg.querySelector('#hov');
+  svg.onpointermove=e=>{const b=svg.getBoundingClientRect();const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-b.left-L)/bw)));const r=S[i];
+    hov.setAttribute('x1',x(i));hov.setAttribute('x2',x(i));hov.setAttribute('visibility','visible');
+    tip.textContent='';[ddy(r[0]),`VIX ${nf(r[1])} · VIX3M ${nf(r[2])}`,`Kvot ${nf(r[3])} · ${r[4]?'inne':'ute'}`].forEach(t=>{const d=document.createElement('div');d.textContent=t;tip.append(d)});
+    tip.hidden=false;const cw=$('c1').clientWidth;tip.style.left=Math.min(Math.max(0,x(i)+12),cw-tip.offsetWidth-4)+'px';tip.style.top='14px'};
+  svg.onpointerleave=()=>{tip.hidden=true;hov.setAttribute('visibility','hidden')};
+}
+function eq(){
+  const svg=$('eq'),W=svg.clientWidth,H=260,K=D.kurva,n=K.length,L=44,R=10,T=10,B=24;
+  const all=K.flatMap(r=>[r[1],r[2]]),lo=Math.log(Math.min(...all)*.95),hi=Math.log(Math.max(...all)*1.05);
+  const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(Math.log(v)-lo)/(hi-lo));
+  let s='';
+  for(const t of [0.5,1,2,4,8,16,32].filter(t=>Math.log(t)>lo&&Math.log(t)<hi)) s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--line')}"/><text x="${L-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${t}</text>`;
+  const span=+K[n-1][0].slice(0,4)-+K[0][0].slice(0,4),st=Math.max(2,Math.ceil(span/Math.max(3,Math.floor((W-L-R)/50))));
+  let ly='';K.forEach((r,i)=>{const yy=r[0].slice(0,4);if(yy!==ly&&+yy%st===0&&x(i)<W-20&&x(i)>L+10)s+=`<text x="${x(i)}" y="${H-6}" font-size="11" text-anchor="middle" fill="${css('--mute')}">${yy}</text>`;ly=yy});
+  s+=`<polyline fill="none" stroke="${css('--acc2')}" stroke-width="1.5" points="${K.map((r,i)=>x(i).toFixed(1)+','+y(r[2]).toFixed(1)).join(' ')}"/>`;
+  s+=`<polyline fill="none" stroke="${css('--in')}" stroke-width="2" points="${K.map((r,i)=>x(i).toFixed(1)+','+y(r[1]).toFixed(1)).join(' ')}"/>`;
+  svg.innerHTML=s;
+}
+const draw=()=>{yr();eq()};
+new ResizeObserver(draw).observe($('yr'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script>
+</main></body></html>

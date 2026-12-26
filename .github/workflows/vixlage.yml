@@ -1,0 +1,50 @@
+name: VIX-läge
+
+# Kort VIX när VIX stänger under VIX3M (vixlage.py). Skriver vixlage.json och vixlage.html i datarepot och skickar
+# ntfy-notis när läget byts. Den schemalagda Claude-uppgiften "Indexboost sida" publicerar vixlage.html på morgonen.
+on:
+  schedule:
+    - cron: "55 21 * * 1-5"   # efter USA-stängningen (GitHub startar ofta senare)
+  workflow_dispatch:
+
+concurrency:
+  group: vixlage
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  kor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wilhelmjohn/insiderbot
+          token: ${{ secrets.DATA_PAT }}
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          path: _kod
+          persist-credentials: false
+      - run: cp _kod/vixlage.py _kod/vixlage_mall.html _kod/notis.py .
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy requests yfinance
+      - name: VIX-läge
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          VIXLAGE_LANK: https://claude.ai/artifact/N93QqnSitPQVpk8WvxXCZp
+        run: python -u vixlage.py
+      - name: Spara
+        run: |
+          git config user.name "insiderbot"
+          git config user.email "insiderbot@users.noreply.github.com"
+          for f in vixlage.json vixlage.html vixlage_notis.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet || git commit -m "vixlage: $(TZ=Europe/Stockholm date +'%F %H:%M')"
+          for i in 1 2 3 4; do
+            if git pull --rebase -X theirs --autostash origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep $((RANDOM % 15 + 5))
+          done
+          exit 1
