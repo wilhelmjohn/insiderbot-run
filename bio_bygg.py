@@ -7,6 +7,7 @@ import numpy as np, pandas as pd
 import trapp_bygg as tb
 import bio_sf
 import bio_extra as bx
+import bio_finans as bf
 
 HER = Path(__file__).resolve().parent
 UT = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/biotech/biotech.html")
@@ -134,7 +135,7 @@ def main():
     FLG = bx.las_flaggning()
     FAS_PROB = {"fas2": FAS["fas2"], "fas3": FAS["fas3"]}
     dsf = dict(tm=tm, h=h, pm=pm, p=o.pivot_table(index="Datum", columns="Ticker", values="Close"))
-    out = []
+    out = []; EM = bf.las_emissioner()
     for t, g in o.groupby("Ticker"):
         g = g.dropna(subset=["Close"]).drop_duplicates("Datum").reset_index(drop=True)
         if len(g) < 60 or t not in inf.index: continue
@@ -143,11 +144,10 @@ def main():
         hi52, lo52 = float(g.High.tail(252).max()), float(g.Low.tail(252).min())
         oms = float((g.Close * g.Volume).tail(60).median() / 1e6)
         v21 = g.Volume.tail(21).iloc[:-1].mean(); vr = float(g.Volume.iloc[-1] / v21) if v21 > 0 else None
-        cash = nz(i.totalCash); ocf = nz(i.operatingCashflow); rev = nz(i.totalRevenue)
-        sjalvfin = ocf is not None and ocf > 0
-        burn = -ocf if (ocf is not None and ocf < 0) else None
-        runway = round(cash / burn * 12, 1) if (cash is not None and burn) else None
-        isin = tm.ISIN.get(t)
+        isin = tm.ISIN.get(t); rev = nz(i.totalRevenue)
+        fi = bf.finans(t, i, isin, last, EM)                                               # kassa, förbrukning och börsvärde: källor och spärrar i bio_finans.py
+        cash, sjalvfin, burn, runway = fi["cash"], fi["sjalvfin"], fi["burn"], fi["runway"]
+        if fi["utgangen"]: print(f"KONTROLL {t}: raden i bio_emissioner.csv har gått ut. Ta bort den om Yahoo nu har rätt antal aktier.")
         d90 = IDAG - pd.Timedelta(days=90)
         kp = ik[(ik.ISIN == isin) & (ik.Publiceringsdatum >= d90)] if isin == isin else ik.iloc[0:0]
         sl = h[(h.ISIN == isin) & (h.Publiceringsdatum >= d90) & (h.Karaktär == "Avyttring")] if isin == isin else h.iloc[0:0]
@@ -188,11 +188,12 @@ def main():
         ev0 = next((e for e in ev_l if e["typ"] != "Planerat"), None) or (ev_l[0] if ev_l else None)
         fonster_p, fonster_t = katalysatorfonster(besked, plan)
         sweet = bool(besked is not None and 45 <= besked <= 70 and ev0 is not None and ev0.get("fas") in ("Fas 2", "Fas 3"))
-        z = dict(t=t, namn=re.sub(r"\s*\(publ\.?\)", "", str(i.longName)).strip(), industri=i.industry, mc=round(nz(i.marketCap, 0) / 1e9, 2), kurs=round(last, 2),
+        z = dict(t=t, namn=re.sub(r"\s*\(publ\.?\)", "", str(i.longName)).strip(), industri=i.industry, mc=round(fi["mc"] / 1e9, 2), akt_k=fi["akt_k"], kf_k=fi["kf_k"], fvarn=[dict(l=a, t=b_) for a, b_ in fi["varn"]],
+                 em=None if fi["emission"] is None else dict(d=str(fi["emission"].Datum.date()), n=round(fi["netto"] / 1e6), rw=fi["rw_em"], l=fi["emission"].Kalla, x=re.sub(r"(\d)\.(\d)", r"\1,\2", str(fi["emission"].Not))), kurs=round(last, 2),
                  d1=round(ret(1), 1), ret20=round(ret(20), 1), ret60=round(ret(60), 1), ret250=round(ret(250), 1),
                  fran_topp=round((last / hi52 - 1) * 100, 1), over_botten=round((last / lo52 - 1) * 100, 1), oms=round(oms, 2), volspik=None if vr is None else round(vr, 1),
                  cash=None if cash is None else round(cash / 1e6), burn=None if burn is None else round(burn / 1e6), runway=runway, sjalvfin=bool(sjalvfin),
-                 rev=None if rev is None else round(rev / 1e6), utsp1=nz(i.Utspadning_1ar), utsp3=nz(i.Utspadning_3ar),
+                 rev=None if rev is None else round(rev / 1e6), utsp1=fi["utsp1"], utsp3=fi["utsp3"],
                  kop=round(kop), kop_n=int(len(kp)), sal=round(float(sl.Volym.mul(sl.Pris).sum())) if len(sl) else 0,
                  blank=blank, blank_f=blank_f, inst=None if nz(i.heldPercentInstitutions) is None else round(i.heldPercentInstitutions * 100, 1),
                  insid=None if nz(i.heldPercentInsiders) is None else round(i.heldPercentInsiders * 100, 1),
@@ -207,10 +208,12 @@ def main():
         PV = vad_poang(z); PN = nar_poang(z); z["PV"] = PV; z["PN"] = PN
         z["vad"] = int(round(sum(PV.values()))); z["nar"] = int(round(sum(PN.values()))); z["samlad"] = int(round((z["vad"] * z["nar"]) ** 0.5))
         W, U = list(sW), list(sU)
+        W += [(a, b_, "mjuk") for a, b_ in fi["varn"] if a != "Kvartal bortsorterat"]
+        em_t = f" Emissionen {z['em']['d']} gav cirka {z['em']['n']} MSEK som inte räknas in här." + (f" Med den räcker kassan cirka {z['em']['rw']:.0f} månader." if z["em"]["rw"] else "") if z["em"] and z["em"]["n"] else ""
         tk = z["tek"]
-        if runway is not None and runway < 6: W.append(("Kassa räcker " + (f"{runway:.0f} mån" if runway >= 1 else "<1 mån"), "Under 6 månaders kassa: akut emission, ofta med stor rabatt, är mycket sannolik.", "hard"))
-        elif runway is not None and runway < 9: W.append((f"Kassa räcker {runway:.0f} mån", "6-9 månaders kassa: nyemission är sannolik inom kort och brukar ske till rabatt.", "hard"))
-        elif runway is not None and runway < 12: W.append((f"Kassa räcker {runway:.0f} mån", "9-12 månaders kassa: räkna med en emission inom ett år.", "mjuk"))
+        if runway is not None and runway < 6: W.append(("Kassa räcker " + (f"{runway:.0f} mån" if runway >= 1 else "<1 mån"), "Under 6 månaders kassa: akut emission, ofta med stor rabatt, är mycket sannolik." + em_t, "hard"))
+        elif runway is not None and runway < 9: W.append((f"Kassa räcker {runway:.0f} mån", "6-9 månaders kassa: nyemission är sannolik inom kort och brukar ske till rabatt." + em_t, "hard"))
+        elif runway is not None and runway < 12: W.append((f"Kassa räcker {runway:.0f} mån", "9-12 månaders kassa: räkna med en emission inom ett år." + em_t, "mjuk"))
         if cash is None: W.append(("Kassa saknas", "Yahoo saknar kassadata. Läs bolagets senaste rapport.", "mjuk"))
         if z["konv_lan"] == "Ja" and not sjalvfin: W.append(("Konvertibel/lån", "Utestående konvertibel eller lån som kan ge nya aktier eller kräva amortering. Se avsnittet om finansiell uthållighet.", "mjuk"))
         if z["to_ext"] == "Ja" and not sjalvfin: W.append(("Utestående TO", "Teckningsoptioner till investerare eller långivare kan ge nya aktier och pressa kursen när de löses in.", "mjuk"))
@@ -249,6 +252,9 @@ def main():
         vis = pd.concat([fl.head(5), q[q.Flagga == ""].head(max(0, 3 - len(fl.head(5))))]).sort_values("Datum", ascending=False)
         z["pm"] = [dict(dg=int(r.dg), r=r.Rubrik, f=[x for x in r.Flagga.split(",") if x], l=r.Lank) for r in vis.itertuples()]
         STARKA = {"FDA", "Studieresultat", "Emission", "Avtal", "Godkännande", "Varning", "Notering"}
+        if fi["emission"] is None and len(q[q.Rubrik.str.contains(r"(?:utfall|outcome|tillförs|raises).*(?:emission|issue)|(?:emission|issue).*(?:utfall|outcome|tillförs|raises)", case=False)]):
+            print(f"KONTROLL {t}: pressmeddelande om emissionsutfall senaste 45 dagarna men ingen rad i bio_emissioner.csv. Kontrollera antalet aktier.")
+            W.append(("Antal aktier ej kontrollerat", "Bolaget har meddelat utfallet av en emission men det nya antalet aktier är inte inlagt. Börsvärde och kassa kan vara fel.", "mjuk"))
         z["pm_ny"] = int(sum(1 for r in fl.itertuples() if r.dg <= 7 and STARKA & set(r.Flagga.split(","))))
         em = fl[(fl.dg <= 21) & fl.Flagga.str.contains("Emission")]
         if len(em): W.append(("Emission aviserad", f"Pressmeddelande om emission {int(em.dg.iloc[0])} d sedan: kursen brukar pressas när rabatterade aktier erbjuds. Läs villkoren.", "mjuk"))

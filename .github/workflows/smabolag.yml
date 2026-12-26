@@ -45,6 +45,9 @@ jobs:
           if [ -f smabolag_universum.txt ]; then
             python -u borsapi_hamta.py uppdatera --lista smabolag_universum.txt --max "${{ inputs.max || '400' }}" || true
           fi
+          if [ -f bio_isin.txt ]; then   # Biotechscreen: kassaflöde i bio_finans.py
+            python -u borsapi_hamta.py uppdatera --lista bio_isin.txt --max 150 || true
+          fi
       - name: Papperstest
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}

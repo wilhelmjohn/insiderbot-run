@@ -74,9 +74,11 @@ def dossier(d, t, kompakt=False):
     p = d["p"]; o = d["o"][d["o"].Ticker == t].drop_duplicates("Datum").set_index("Datum")
     c = o.Close.dropna(); i = d["inf"].loc[t]; L = []
     L.append(f"=== {t} · {re.sub(r'[(]publ[.]?[)]', '', str(i.longName)).strip()} · {i.industry} ===")
+    import bio_finans as bf
+    fi = bf.finans(t, i, d["tm"].ISIN.get(t), float(c.iloc[-1]))
     last = c.iloc[-1]; hi = o.High.tail(252).max(); lo = o.Low.tail(252).min()
     dhi = o.High.tail(252).idxmax().date(); dlo = o.Low.tail(252).idxmin().date()
-    L.append(f"KURS {f(last,2)} kr ({c.index[-1].date()}); 52v-topp {f(hi,2)} ({dhi}), {f((last/hi-1)*100,0)} %; 52v-botten {f(lo,2)} ({dlo}), {f((last/lo-1)*100,0)} % över; börsvärde {f((i.marketCap or 0)/1e9,2)} mdr SEK")
+    L.append(f"KURS {f(last,2)} kr ({c.index[-1].date()}); 52v-topp {f(hi,2)} ({dhi}), {f((last/hi-1)*100,0)} %; 52v-botten {f(lo,2)} ({dlo}), {f((last/lo-1)*100,0)} % över; börsvärde {f(fi['mc']/1e9,2)} mdr SEK (antal aktier: {fi['akt_k']})")
     def avk(n):
         if len(c) <= n: return None
         a = (c.iloc[-1] / c.iloc[-1 - n] - 1) * 100
@@ -113,11 +115,13 @@ def dossier(d, t, kompakt=False):
     # kursrörelser per 20-dagarsperiod nyligen
     L.append(f"VOLYM senaste 20 d mot 6 mån: {f(o.Volume.tail(20).mean()/max(o.Volume.tail(126).mean(),1),2)}×; omsättning {f((c*o.Volume).tail(60).median()/1e6,1)} MSEK/dag")
     # finans
-    cash, ocf, rev = i.totalCash, i.operatingCashflow, i.totalRevenue
-    burn = -ocf if pd.notna(ocf) and ocf < 0 else None
-    L.append(f"FINANS (Yahoo, kan släpa): kassa {f((cash or np.nan)/1e6,0)} MSEK; operativt kassaflöde 12 mån {f((ocf if pd.notna(ocf) else np.nan)/1e6,0)} MSEK; runway "
-             + (f"{cash/burn*12:.0f} mån" if burn and pd.notna(cash) else "självfinansierad/okänd") + f"; skulder {f((i.totalDebt or np.nan)/1e6,0)} MSEK; omsättning {f((rev if pd.notna(rev) else np.nan)/1e6,0)} MSEK; "
-             f"nettoresultat {f((i.netIncomeToCommon if pd.notna(i.netIncomeToCommon) else np.nan)/1e6,0)} MSEK; fler aktier 1 år {f(i.Utspadning_1ar,0)} %, 3 år {f(i.Utspadning_3ar,0)} %; analytiker {f(i.numberOfAnalystOpinions,0)} st, snittmål {f(i.targetMeanPrice,2)}")
+    rev, em = i.totalRevenue, fi["emission"]; ocf = np.nan if fi["ocf"] is None else fi["ocf"]
+    L.append(f"FINANS (kassa från Yahoo, kan släpa): kassa {f((fi['cash'] or np.nan)/1e6,0)} MSEK; operativt kassaflöde per år {f(ocf/1e6,0)} MSEK (källa {fi['kf_k']}); runway "
+             + (f"{fi['runway']:.0f} mån" if fi["runway"] is not None else "självfinansierad/okänd") + f"; skulder {f((i.totalDebt or np.nan)/1e6,0)} MSEK; omsättning {f((rev if pd.notna(rev) else np.nan)/1e6,0)} MSEK; "
+             f"nettoresultat {f((i.netIncomeToCommon if pd.notna(i.netIncomeToCommon) else np.nan)/1e6,0)} MSEK; fler aktier 1 år {f(fi["utsp1"] if fi["utsp1"] is not None else np.nan,0)} %, 3 år {f(fi["utsp3"] if fi["utsp3"] is not None else np.nan,0)} %; analytiker {f(i.numberOfAnalystOpinions,0)} st, snittmål {f(i.targetMeanPrice,2)}")
+    if fi["kvartal"]: L.append("KVARTAL operativt kassaflöde (BörsAPI): " + ", ".join(f"{k} {f(v,0)}" for k, v in fi["kvartal"]) + " MSEK")
+    if em is not None: L.append(f"EMISSION EFTER RAPPORTEN {em.Datum.date()}: {('cirka ' + f(fi['netto']/1e6,0) + ' MSEK') if fi['netto'] else 'netto okänt'}, ej i kassan ovan" + (f"; med den räcker kassan {fi['rw_em']:.0f} mån" if fi["rw_em"] else "") + f". {em.Not} {em.Kalla}")
+    for a, b_ in fi["varn"]: L.append(f"KÄLLVARNING {a}: {b_}")
     if t in d["bo"].index:
         b = d["bo"].loc[t]
         L.append(f"BOLAGSDATA (handinlagt {b.Uppdaterad}): {b.Huvudindikation} | Orphan: {b.Orphan} {b.Orphan_detalj} | Behov: {b.Behov} | TO extern: {b.TO_ext}; konv/lån: {b.Konv_lan}; {b.TO_konv} | Ägare: {b.Specialistagare}")

@@ -211,7 +211,8 @@ footer{font-size:13px;color:var(--muted);max-width:80ch}
       <p><b>Fas, 15 p.</b> Fas 2 och 3 ger 15 (historiskt bäst risk/reward inför milstolpar), registrering 12, fas 1 8, kommersiell 6, preklinik 3. Bolagets fas är den längst gångna aktiva projektfasen i pipelinefilen.</p>
       <p><b>Katalysator, 12 p.</b> Datumsatt händelse inom 30 dagar ger 12, inom 90 dagar 10, inom 180 dagar 6. Bara en period känd (till exempel andra halvåret): högst 5. Bara rapportdatum: 3.</p>
       <p><b>Marknadspotential, 8 p.</b> Särläkemedelsstatus (Orphan Drug Designation, FDA eller EMA) ger 4. Obesvarat medicinskt behov enligt bolag eller myndighet ger 4. Okänt ger 0.</p>
-      <p><b>Kassa (runway), 35 p.</b> Kassa inklusive kortfristiga placeringar delat på årlig förbrukning (kvartalsburn × 4): 24 månader eller mer ger 35, 18–24 ger 29, 12–18 ger 21, 9–12 ger 12, 6–9 ger 5, under 6 ger 0. Självfinansierade ger 35. Över 30 % fler aktier på ett år drar 5, utestående konvertibel eller lån drar 3 och utestående TO till investerare eller långivare drar 2.</p>
+      <p><b>Kassa (runway), 35 p.</b> Kassa inklusive kortfristiga placeringar delat på årlig förbrukning: 24 månader eller mer ger 35, 18–24 ger 29, 12–18 ger 21, 9–12 ger 12, 6–9 ger 5, under 6 ger 0. Självfinansierade ger 35. Över 30 % fler aktier på ett år drar 5, utestående konvertibel eller lån drar 3 och utestående TO till investerare eller långivare drar 2.</p>
+      <p><b>Källor till kassan.</b> Förbrukningen räknas från BörsAPI:s fyra senaste kvartalsrapporter. Sidan tar det lägsta av summan och medianen × 4, så att en engångsintäkt inte döljer förbrukningen. Saknas ett kvartal används den försiktigare av BörsAPI och Yahoo, och saknas fler används Yahoo. Kassan kommer från Yahoo. Pengar från en emission efter senaste rapporten visas separat och höjer inte poängen. En varning visas när källorna skiljer sig mycket.</p>
       <p><b>Ägare och kvalitet, 30 p.</b> Insynsköp senaste 180 dagarna (över 1 MSEK 12, över 250 kSEK 8) · specialistägare (life science-fonder eller riskkapital bland de största ägarna) 8, annars institutioner över 20 % 5 · blankning 5 (hög blankning tillsammans med insynsköp, alltså klämrisk för blankarna) · likviditet 5.</p>
       <p><b>Del 2 · När (100 p.)</b> Katalysatorfönster 35, trend 20, RSI 15, konsolidering och volym 20, ej redan rusat 10.</p>
       <p><b>Katalysatorfönster, 35 p.</b> Datumsatt händelse 45–70 dagar fram ger 35, 30–90 dagar 27, 15–29 dagar 18, under 15 dagar 8, längre än 90 dagar 5. Planerad period utan datum ger högst 12.</p>
@@ -227,7 +228,7 @@ footer{font-size:13px;color:var(--muted);max-width:80ch}
   </details>
 
   <footer>
-    Kurs, kassa, kassaflöde, skulder, aktieantal och ägarandelar kommer från Yahoo Finance och kan vara försenade eller felaktiga för små bolag. Insynsköp och blankning kommer från Finansinspektionen. Pipeline, särläkemedelsstatus, medicinskt behov, teckningsoptioner, konvertibler och ägarlistor är inlagda för hand från bolagens rapporter och pressmeddelanden (källa och datum visas per bolag) och kan vara inaktuella. Pressmeddelanden hämtas från MFN och Cision. Studiedata kommer från ClinicalTrials.gov (U.S. National Library of Medicine) och sektorindex (XBI, OMXSPI) från Yahoo Finance. Sammanfattningarna är skrivna av en AI-modell (Claude) och kan innehålla fel eller missa sådant som inte finns i underlaget.
+    Kurs, kassa, skulder och ägarandelar kommer från Yahoo Finance, och kassaflöde främst från BörsAPI. Antal aktier kommer från Yahoo eller, efter en ny emission, från bolagets pressmeddelande. Uppgifterna kan vara försenade eller felaktiga för små bolag. Insynsköp och blankning kommer från Finansinspektionen. Pipeline, särläkemedelsstatus, medicinskt behov, teckningsoptioner, konvertibler och ägarlistor är inlagda för hand från bolagens rapporter och pressmeddelanden (källa och datum visas per bolag) och kan vara inaktuella. Pressmeddelanden hämtas från MFN och Cision. Studiedata kommer från ClinicalTrials.gov (U.S. National Library of Medicine) och sektorindex (XBI, OMXSPI) från Yahoo Finance. Sammanfattningarna är skrivna av en AI-modell (Claude) och kan innehålla fel eller missa sådant som inte finns i underlaget.
     Detta är ingen investeringsrådgivning. Biotech är bland de mest riskfyllda aktierna och du kan förlora hela insatsen.
   </footer>
 </div>
@@ -316,8 +317,8 @@ function sflong(z){
     ["Kurs",`${fmt(z.kurs,2)} kr <span class="${cls(z.d1)}">(${sgn(z.d1)} % idag)</span>`],
     ["Från årstopp",`<span class="${cls(z.fran_topp)}">${sgn(z.fran_topp,0)} %</span>`],
     ["Uppgång 20 d / 60 d / 1 år",`<span class="${cls(z.ret20)}">${sgn(z.ret20,0)} %</span> / <span class="${cls(z.ret60)}">${sgn(z.ret60,0)} %</span> / <span class="${cls(z.ret250)}">${sgn(z.ret250,0)} %</span>`],
-    ["Börsvärde",z.mc>0?`${fmt(z.mc,2)} Mdr SEK`:"saknas hos Yahoo"],
-    ["Kassa (Yahoo, kan släpa)",z.cash==null?"–":`${fmt(z.cash)} MSEK · ${z.sjalvfin?"klassad som självfinansierad":z.runway==null?"–":fmt(z.runway,0)+" mån"}`],
+    ["Börsvärde",z.mc>0?`${fmt(z.mc,2)} Mdr SEK`:"saknas"],
+    ["Kassa (kan släpa)",z.cash==null?"–":`${fmt(z.cash)} MSEK · ${z.sjalvfin?"klassad som självfinansierad":z.runway==null?"–":fmt(z.runway,0)+" mån"}`],
     ["Insynsköp 180 d",z.kop180?`${fmt(z.kop180/1e6,2)} MSEK (${z.kop180_n} köp)`:"inga"],
     ["Blankat",z.blank==null?"–":fmt(z.blank,2)+" %"],
     ["Nästa händelse",e0?body(`${esc(klipp(e0.h,90))} · ${e0.dg} d`):"ingen inlagd"]]);
@@ -372,14 +373,15 @@ function detalj(z){
   const rw=z.sjalvfin?"självfinansierad":z.runway==null?"–":fmt(z.runway,0)+" mån";
   const rc=z.sjalvfin||(z.runway!=null&&z.runway>=12)?"pos":z.runway!=null&&z.runway>=9?"warnc":z.runway!=null?"neg":"";
   const fin=kv([
-    ["Kassa inkl. placeringar",z.cash==null?"–":fmt(z.cash)+" MSEK"],
-    ["Förbrukning (kvartal × 4)",z.sjalvfin?"positivt kassaflöde":z.burn==null?"–":"−"+fmt(z.burn)+" MSEK/år"],
+    ["Kassa inkl. placeringar (Yahoo)",z.cash==null?"–":fmt(z.cash)+" MSEK"],
+    [`Förbrukning per år (${esc(z.kf_k)})`,z.sjalvfin?"positivt kassaflöde":z.burn==null?"–":"−"+fmt(z.burn)+" MSEK/år"],
     ["Runway = kassa ÷ förbrukning",`<b class="${rc}">${rw}</b>`],
+    ...(z.em?[["Emission "+esc(z.em.d)+", ej inräknad",`${z.em.n?`+${fmt(z.em.n)} MSEK`:"netto ej angivet"}${z.em.rw!=null?` · räcker då ${fmt(z.em.rw,0)} mån`:""}`]]:[]),
     ["Skulder (Yahoo, inkl. leasing)",z.skuld==null?"–":fmt(z.skuld)+" MSEK"],
     ["Utestående TO till investerare/långivare",jn(z.to_ext)],
     ["Konvertibel eller lån",jn(z.konv_lan)],
     ["Fler aktier, 1 år / 3 år",(z.utsp1==null?"–":sgn(z.utsp1,0)+" %")+" / "+(z.utsp3==null?"–":sgn(z.utsp3,0)+" %")],
-    ["Omsättning (12 mån)",z.rev==null?"–":fmt(z.rev)+" MSEK"]])+(z.to_text?`<p class="small" style="margin:8px 0 0"><b>Teckningsoptioner och konvertibler:</b> ${esc(z.to_text)}</p>`:"");
+    ["Omsättning (12 mån)",z.rev==null?"–":fmt(z.rev)+" MSEK"]])+(z.em?`<p class="small" style="margin:8px 0 0"><b>Emission efter senaste rapporten:</b> ${esc(z.em.x)} Kassapoängen räknar med kassan i rapporten. <a href="${esc(z.em.l)}" target="_blank" rel="noopener">Pressmeddelande</a></p>`:"")+z.fvarn.map(v=>`<p class="small" style="margin:8px 0 0"><b>${esc(v.l)}:</b> ${esc(v.t)}</p>`).join("")+(z.to_text?`<p class="small" style="margin:8px 0 0"><b>Teckningsoptioner och konvertibler:</b> ${esc(z.to_text)}</p>`:"");
   // 1.3 ägare
   const agare=kv([
     ["Insynsköp 90 d / 180 d",`${z.kop?fmt(z.kop/1e6,2)+" MSEK":"inga"} / ${z.kop180?fmt(z.kop180/1e6,2)+" MSEK ("+z.kop180_n+" köp)":"inga"}`],
