@@ -5,7 +5,8 @@
 Regel (test 2026-12-26, projektdokumentet claude/vix-test.md):
   Inne (kort VIX, ca −0,5x) när VIX stänger under VIX3M (terminskurvan lutar uppåt, lugnt läge).
   Ute när VIX stänger på eller över VIX3M (oro, kurvan vänder). Beslut efter USA-stängning, handla nästa dag.
-Facit 2011– räknas med VIXY (korta VIX-terminer) som ersättning: −0,5x dagligen, 0,95 % avgift/år, 0,3 % spread per byte.
+Facit 2011– räknas med VIXY (korta VIX-terminer) som ersättning: −0,5x dagligen, 0,95 % avgift/år, 0,3 % spread per byte,
+handel nästa dags stängning (realistiskt). Handel samma kväll visas som jämförelse (klart bättre, se claude/vix-test.md).
 Skriver vixlage.json och vixlage.html (från vixlage_mall.html). Notis via notis.py när läget byts;
 senast skickat läge sparas i vixlage_notis.json. Utan NTFY_TOPIC skickas inget.
 """
@@ -40,7 +41,12 @@ ds = lambda t: t.strftime("%Y-%m-%d")
 
 # facit
 r = df.vixy.pct_change().fillna(0).values
-pos = np.where(df.inne.shift(1, fill_value=False).values, -EXP, 0.0)
+# Handel dagen efter signalen (signal på stängning, köp/sälj nästa dags stängning) = shift(2).
+# Med handel samma kväll (shift 1) blir facit klart bättre; det visas som jämförelse.
+pos = np.where(df.inne.shift(2, fill_value=False).values, -EXP, 0.0)
+pos1 = np.where(df.inne.shift(1, fill_value=False).values, -EXP, 0.0)
+dag1 = pos1 * df.vixy.pct_change().fillna(0).values - np.abs(pos1) * AVG / 252 - np.r_[0, np.abs(np.diff(pos1)) > 0] * SPREAD * EXP
+eq1 = np.cumprod(1 + dag1)
 byte = np.r_[0, np.abs(np.diff(pos)) > 0]
 dag = pos * r - np.abs(pos) * AVG / 252 - byte * SPREAD * EXP
 eq = np.cumprod(1 + dag)
@@ -52,7 +58,8 @@ ye_s, ye_i = s_eq.groupby(s_eq.index.year).last(), s_ix.groupby(s_ix.index.year)
 ar = pd.DataFrame({"strategi": ye_s / ye_s.shift(1).fillna(1.0) - 1, "index": ye_i / ye_i.shift(1).fillna(1.0) - 1})
 sammanf = {"fran": ds(df.index[0]), "strategi_ar": round(eq[-1] ** (1 / yrs) - 1, 4), "index_ar": round(ix[-1] ** (1 / yrs) - 1, 4),
            "strategi_dd": round(dd(eq), 4), "index_dd": round(dd(ix), 4), "byten_ar": round(byte.sum() / yrs, 1),
-           "andel_inne": round(float(df.inne.mean()), 3), "forlustar": int((ar.strategi < 0).sum()), "ar": len(ar)}
+           "andel_inne": round(float(df.inne.mean()), 3),
+           "samma_kvall_ar": round(float(eq1[-1] ** (1 / ((df.index[-1] - df.index[0]).days / 365.25)) - 1), 4), "samma_kvall_dd": round(dd(eq1), 4), "forlustar": int((ar.strategi < 0).sum()), "ar": len(ar)}
 
 # byten (lägesändringar på stängning)
 ch = df.inne.ne(df.inne.shift(1)) & df.index.to_series().gt(df.index[0])
