@@ -71,7 +71,7 @@ def blankat(isin, t):
     b = b[b.datum <= t]
     if b.empty: return 0.0
     s = b.groupby("holder").pct.last()
-    return float(s[s >= 0.5].sum())
+    return float(s[s > 0.5].sum())   # exakt 0,50 = avslutad (BörsAPI sparar "<0,5" så)
 
 ik = pd.read_csv("insiderkop.csv", parse_dates=["Publiceringsdatum"], low_memory=False)
 ik = ik[(ik.Belopp >= 50_000) & (ik.Belopp < 1e9) & ~ik["Intern_overforing"].fillna(False).astype(bool)]

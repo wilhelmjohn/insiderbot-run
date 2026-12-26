@@ -35,6 +35,7 @@ BG = L.las_blankning()
 tm = pd.read_csv("ticker_map.csv")
 tm = tm[tm.Status.isin(["ok", "manuell"]) & tm.Ticker.astype(str).str.endswith(".ST")].drop_duplicates("ISIN")
 isin2t = dict(zip(tm.ISIN, tm.Ticker))
+isin2n = dict(zip(tm.ISIN, tm.Bolag))
 bi = pd.read_csv("bolagsinfo.csv", dtype=str).set_index("ticker") if Path("bolagsinfo.csv").exists() else pd.DataFrame()
 def info(t, k):
     try:
@@ -57,6 +58,9 @@ def splitf(tk, efter):
     s = sp[(sp.Ticker == tk) & (sp.Datum > efter)]
     return float(np.prod(s.Faktor)) if len(s) else 1.0
 
+FI = L.las_fi_total(t)
+def blank_nu(isin): return L.blankat_nu(FI, BG, isin, t, namn_api.get(isin), isin2n.get(isin))
+
 # ---------- dagens urval ----------
 obs = []
 for isin, g in R[R.kand <= t].groupby("isin"):
@@ -67,7 +71,7 @@ for isin, g in R[R.kand <= t].groupby("isin"):
     if info(tk, "sektor") in ("Financial Services", "Real Estate"): continue
     o = L.observation(g, t, s.iloc[-1], oms60.get(tk, np.nan), splitf(tk, g.pslut.iloc[-1]))
     if o is None: continue
-    o.update(isin=isin, tk=tk, namn=namn_api.get(isin, tk), blank=L.blankat(BG, isin, t))
+    o.update(isin=isin, tk=tk, namn=namn_api.get(isin, tk), blank=blank_nu(isin))
     obs.append(o)
 O = pd.DataFrame(obs).sort_values("oms", ascending=False).drop_duplicates("tk")
 near = O[O.mcap.between(0.6 * L.MCAP_MIN, 1.3 * L.MCAP_MAX) & (O.oms >= 0.5 * L.MINOMS)]
@@ -208,18 +212,18 @@ for h in sist["innehav"]:
                         "typ": "köp" if r.Karaktär == "Förvärv" else "sälj", "kr": None if pd.isna(r.kr) else round(r.kr),
                         "pris": None if pd.isna(r.pris) else round(float(r.pris), 2)})
     insk = sum(i["kr"] or 0 for i in ins if i["typ"] == "köp"); inss = sum(i["kr"] or 0 for i in ins if i["typ"] == "sälj")
-    # blankning: total per månadsslut senaste två åren och nuvarande innehavare
+    # blankning: FI:s total nu, innehavare över 0,5 % per månadsslut senaste två åren och nuvarande innehavare
     bl, nu_bl = [], []
     b = BG.get(isin)
     if b is not None:
         for d in pd.date_range(t - pd.Timedelta(days=730), t, freq="ME").append(pd.DatetimeIndex([t])):
             bl.append([str(d.date()), round(L.blankat(BG, isin, d), 2)])
         sb = b[b.datum <= t].groupby("holder").agg(pct=("pct", "last"), datum=("datum", "last"))
-        nu_bl = [{"namn": k, "pct": round(v.pct, 2), "d": str(v.datum.date())} for k, v in sb[sb.pct >= 0.5].sort_values("pct", ascending=False).iterrows()]
+        nu_bl = [{"namn": k, "pct": round(v.pct, 2), "d": str(v.datum.date())} for k, v in sb[sb.pct > 0.5].sort_values("pct", ascending=False).iterrows()]
     sist_r = g.iloc[-1] if len(g) else None
     fordj[tk] = {"kv": kv[-20:], "evhist": evh, "peers": peers, "sektor": sek, "bransch": br,
                  "jf_median": None if pd.isna(sekt_med) else round(float(sekt_med), 1),
-                 "insyn": ins[:15], "insyn_kop": round(insk), "insyn_salj": round(inss), "blank": bl, "blank_nu": nu_bl,
+                 "insyn": ins[:15], "insyn_kop": round(insk), "insyn_salj": round(inss), "blank": bl, "blank_nu": nu_bl, "blank_tot": round(blank_nu(isin), 2),
                  "bas": {"pris": round(float(rr.pris.iloc[0]), 2) if len(rr) else None,
                          "aktier": None if sist_r is None or pd.isna(sist_r.shares_outstanding) else float(sist_r.shares_outstanding) * splitf(tk, sist_r.pslut),
                          "nd_mkr": round(float(rr.nd.iloc[0]) / 1e6, 1) if len(rr) else None,

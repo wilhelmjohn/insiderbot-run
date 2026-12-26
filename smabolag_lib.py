@@ -8,7 +8,7 @@ Samma regler som backtestet (smabolag_test.py, test 3 i projektdokumentet borsap
   bort       blankning >= 2 % och svag senaste rapport (resultat och tillväxt mot samma kvartal i fjol)
 Bara siffror som var publicerade vid datumet (publiceringsdatum, annars periodslut + 60 dagar).
 """
-import glob, json
+import glob, json, re
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -53,12 +53,39 @@ def las_blankning(mapp="borsapi/blankning"):
 
 
 def blankat(BG, isin, t):
+    """Summa av innehavarnas senast kända positioner (%) vid dagen t, för historik.
+    BörsAPI sparar en position som gått under FI:s gräns för offentliggörande (0,5 %) som exakt 0,50.
+    Den är alltså avslutad, så bara det som ligger över 0,50 räknas. Innehav under 0,5 % syns inte här."""
     b = BG.get(isin)
     if b is None: return 0.0
     b = b[b.datum <= t]
     if b.empty: return 0.0
     s = b.groupby("holder").pct.last()
-    return float(s[s >= 0.5].sum())
+    return float(s[s > 0.5].sum())
+
+
+def _emittent(s):
+    """Bolagsnamn utan bolagsform, för att para ihop FI:s emittentnamn med våra bolag."""
+    s = re.sub(r"\(.*?\)", " ", str(s).lower())
+    s = re.sub(r"\b(aktiebolag|aktiebolaget|ab|publ|group|holding|plc|ltd)\b", " ", s)
+    return re.sub(r"[^a-zåäö0-9]", "", s)
+
+
+def las_fi_total(t, fil="blankning.csv", max_alder=10):
+    """FI:s samlade blankning per bolag i dag (alla positioner från 0,1 %) som {namn utan bolagsform: %}.
+    Filen skrivs av blankning.py varje dag. Tom om den saknas eller är äldre än max_alder dagar vid t."""
+    if not Path(fil).exists(): return {}
+    d = pd.read_csv(fil, parse_dates=["Datum"])
+    if d.empty or (t - d.Datum.max()).days > max_alder: return {}
+    return d.groupby(d.Emittent.map(_emittent)).Niva.max().to_dict()
+
+
+def blankat_nu(FI, BG, isin, t, *namn):
+    """Blankning i dag (%): FI:s total om bolaget hittas på något av namnen, annars de offentliga positionerna."""
+    for n in namn:
+        v = FI.get(_emittent(n))
+        if v is not None: return float(v)
+    return blankat(BG, isin, t)
 
 
 def observation(g, t, pris, oms, splitf):

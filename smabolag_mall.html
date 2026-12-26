@@ -130,10 +130,10 @@ function render(){
    <li>Billighet: EV/EBIT (lågt) och fritt kassaflöde mot företagsvärdet (högt). Kvalitet: rörelsevinst alla kvartal, nettoskuld högst 30 % av börsvärdet. Bort: blankning minst 2 % och svag senaste rapport.</li>
    <li>Antal: de tio billigaste, plus alla andra godkända med EV/EBIT högst 15 och positivt fritt kassaflöde (i backtestet i snitt 10,5 bolag, högst 15; resultatet nästan detsamma som med exakt tio).</li>
    <li>Bara siffror som var publicerade vid varje datum. Byte första handelsdagen i månaden på stängningskurs, 0,5 % kostnad per bytt bolag.</li>
-   <li>Backtest jan 2023–nov 2026: +8,4 % per år mot +1,2 % för alla småbolag och +6,7 % för OMXSPI, men inte statistiskt säkert (t ca 1) och känsligt för gränserna. Därför papperstest.</li>
+   <li>Backtest jan 2023–nov 2026: +7,9 % per år för de tio billigaste mot +1,2 % för alla småbolag och +6,7 % för OMXSPI, men inte statistiskt säkert (t 0,8) och känsligt för gränserna. Därför papperstest.</li>
    <li>Kurser justerade för utdelning. BörsAPI saknar ibland skuld eller kassaflöde för enskilda kvartal (antas då 0). Bolag som rapporterar i annan valuta ingår inte.</li>
   </ul><p class="note">Det här är ingen köp- eller säljrekommendation.</p></section>`));
-  app.append(el(`<footer class="note">Källor: BörsAPI (rapporter, blankning), Yahoo Finance (kurser, sektor, rapportdatum), Finansinspektionen (insynshandel). Byten: ${D.ombal.map(o=>o.datum).join(', ')}.</footer>`));
+  app.append(el(`<footer class="note">Källor: BörsAPI (rapporter, blankare över 0,5 %), Yahoo Finance (kurser, sektor, rapportdatum), Finansinspektionen (insynshandel, total blankning). Byten: ${D.ombal.map(o=>o.datum).join(', ')}.</footer>`));
 }
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const mkr=x=>x==null?'–':Math.round(x).toLocaleString('sv-SE');
@@ -151,7 +151,7 @@ function fordjup(tk,x){
   const scen=(x.scen||[]).map(sc=>{const v=b.aktier?(sc.ebit*sc.mult-(b.nd_mkr||0))*1e6/b.aktier:null;const u=v&&b.pris?(v/b.pris-1)*100:null;
     return `<tr><td><b>${esc(sc.namn)}</b><div class="sub">${esc(sc.text)}</div></td><td class="n">${sc.ebit}</td><td class="n">${sc.mult}x</td><td class="n">${nf(v,b.pris<20?2:0)} kr</td><td class="n ${cls(u)}">${pc(u,0)}</td></tr>`}).join('');
   const ins=f.insyn.map(i=>`<tr><td class="mono">${i.d}</td><td>${esc(i.namn)}<div class="sub">${esc(i.roll)}</div></td><td class="${i.typ=='köp'?'pos':'neg'}">${i.typ}</td><td class="n">${i.kr==null?'–':(i.kr/1e6).toFixed(2).replace('.',',')+' Mkr'}</td><td class="n">${nf(i.pris,2)}</td></tr>`).join('');
-  const bl=f.blank||[], blNu=bl.length?bl[bl.length-1][1]:0;
+  const bl=f.blank||[], blNu=f.blank_tot??(bl.length?bl[bl.length-1][1]:0);
   const ag=(x.agare||[]).map(a=>`<li>${esc(a)}</li>`).join('');
   const an=(x.analytiker||[]).map(a=>`<li><b>${esc(a.kalla)}</b> <span class="sub mono">${esc(a.datum)}</span> · ${esc(a.varde)}<div>${esc(a.text)}</div></li>`).join('');
   const ny=(x.nyheter||[]).map(n=>`<li>${esc(n)}</li>`).join('');
@@ -167,7 +167,7 @@ function fordjup(tk,x){
   <h3 class="fh">Ägare, insyn och blankning</h3>
   <div class="tv"><div><ul class="li">${ag}</ul><p>${esc(x.agare_kommentar||'')}</p></div>
   <div><p><b>Insyn 12 mån:</b> köp ${(f.insyn_kop/1e6).toFixed(1).replace('.',',')} Mkr, sälj ${(f.insyn_salj/1e6).toFixed(1).replace('.',',')} Mkr.</p>
-  <p><b>Blankning nu:</b> ${nf(blNu,2)} %${f.blank_nu.length?' ('+f.blank_nu.map(h=>esc(h.namn)+' '+nf(h.pct,2)+' %').join(', ')+')':''}${bl.length>1?'<br>'+spark(bl,220,40,v=>nf(v,1)+' %'):''}</p></div></div>
+  <p><b>Blankning nu:</b> ${nf(blNu,2)} % totalt${f.blank_nu.length?', varav blankare över 0,5 %: '+f.blank_nu.map(h=>esc(h.namn)+' '+nf(h.pct,2)+' %').join(', '):''}${bl.length>1?'<br><span class="sub">Blankare över 0,5 %, två år:</span> '+spark(bl,220,40,v=>nf(v,1)+' %'):''}</p></div></div>
   ${ins?`<div class="scroll"><table class="kt"><thead><tr><th>Datum</th><th>Person</th><th>Typ</th><th class="n">Belopp</th><th class="n">Snittkurs</th></tr></thead><tbody>${ins}</tbody></table></div>`:'<p class="sub">Inga insynsaffärer i aktien senaste året.</p>'}
   <h3 class="fh">Analytiker och nyheter</h3>
   <div class="tv"><ul class="li">${an||'<li class="sub">Inga analyser hittade.</li>'}</ul><ul class="li">${ny}</ul></div>
