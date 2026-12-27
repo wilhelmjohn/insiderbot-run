@@ -5,7 +5,9 @@
 
 Regler (samma gränser som i testerna):
   blank   - sammanlagd blankning minst 2 % enligt senaste ögonblicksbilden i borsapi/blankning_totalt.csv (högst 10 dagar gammal).
-            Insynsköp i bolag med blankning över 2 % gav −4 till −5 % mot index på 6 månader.
+            Insynsköp i sådana bolag har gått ungefär som andra insynsköp: 60 % gick sämre än index på 6 månader mot 58 %
+            för övriga (318 fall sedan 2021, omräknat 2026-12-27). Den tidigare siffran, −4 till −5 %, räknade avslutade
+            blankningar som öppna.
   rapport - senaste kvartalsrapporten (publicerad senast för 100 dagar sedan) var svag: rörelseresultatets förändring mot samma
             kvartal året innan delat med omsättningen högst −4,35 % (sämsta femtedelen) OCH omsättningstillväxt högst +2,7 %
             (sämsta 40 %). Gav −6,2 % mot index på 60 dagar.
@@ -48,7 +50,7 @@ def las(mapp):
                 if pd.notna(r.total) and r.total >= BLANK_GRANS:
                     lagg(r.isin, {"kod": "blank", "text": f"Blankad {_nf(r.total)} %",
                                   "info": f"{_nf(r.total, 2)} % blankat av {int(r.antal) if pd.notna(r.antal) else '?'} aktörer ({r.datum:%Y-%m-%d}). "
-                                          "Insynsköp i bolag med över 2 % blankning har gått 4–5 % sämre än index på 6 månader."})
+                                          "Insynsköp i bolag med över 2 % blankning har gått ungefär som andra insynsköp: 6 av 10 gick sämre än index på 6 månader."})
 
     # rapporter
     for f in (mapp / "borsapi" / "rapporter").glob("*.json"):
