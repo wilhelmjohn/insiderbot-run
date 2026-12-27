@@ -75,8 +75,9 @@ def las_fi_total(t, fil="blankning.csv", max_alder=10):
     """FI:s samlade blankning per bolag i dag (alla positioner från 0,1 %) som {namn utan bolagsform: %}.
     Filen skrivs av blankning.py varje dag. Tom om den saknas eller är äldre än max_alder dagar vid t."""
     if not Path(fil).exists(): return {}
-    d = pd.read_csv(fil, parse_dates=["Datum"])
-    if d.empty or (t - d.Datum.max()).days > max_alder: return {}
+    d = pd.read_csv(fil)
+    senast = pd.to_datetime(d.Datum, errors="coerce").max()
+    if pd.isna(senast) or (t - senast).days > max_alder: return {}
     return d.groupby(d.Emittent.map(_emittent)).Niva.max().to_dict()
 
 
