@@ -145,6 +145,34 @@ def inraknat(g, ev_l, IDX):
     if r60 <= -60 or r60 >= 150: bed += " Kursserien kan vara påverkad av emission eller sammanläggning; tolka försiktigt."
     return dict(h=nxt["h"][:90], dg=nxt["dg"], d=nxt["d"], r20=round(r20, 1), r60=round(r60, 1), o60=o60, vol=round(vol20, 2), bed=bed, niva=niva)
 
+def balans(last, hi52, lo52, mc, cash, skuld_msek, sjalvfin, runway, utsp1, ret60, mal, n_an):
+    """Referensnivåer för uppsida och nedsida. Det är avstånd till nivåer, aldrig prognoser eller sannolikheter.
+    Uppsida: kursen upp till 52-veckorstoppen. Efter stor utspädning (minst 50 % fler aktier på ett år) eller ett kursras (minst 60 % på 60 dagar)
+    är toppen satt före utspädningen eller raset, så uppsidan visas inte ("ej"). Över +150 % räknas som "lang" (långt under toppen) och ingår inte i kvoten.
+    Nedsida: för bolag som bränner kassa kursen ned till kassavärdet (kassa minus skulder = börsvärde, före fortsatt förbrukning),
+    annars (självfinansierade, kassa saknas, börsvärdet redan under kassan) ned till 52-veckorsbotten."""
+    up = (hi52 / last - 1) * 100 if last > 0 and hi52 > 0 else None
+    bot = (lo52 / last - 1) * 100 if last > 0 and lo52 > 0 else None
+    orsak = None
+    if utsp1 is not None and utsp1 >= 50: orsak = f"antalet aktier har ökat {utsp1:.0f} % på ett år"
+    elif ret60 <= -60: orsak = f"kursen har fallit {abs(ret60):.0f} % på 60 dagar"
+    up_state = "ej" if orsak else None if up is None else "lang" if up >= 150 else "ok"
+    mal_up = (mal / last - 1) * 100 if mal and n_an and n_an >= 2 and last > 0 and not orsak else None
+    net = golv = None
+    if cash is not None and mc and mc > 0:
+        net = (cash - (skuld_msek or 0) * 1e6) / 1e6                                       # MSEK
+        golv = (max(net, 0.0) * 1e6 / mc - 1) * 100                                        # negativt när börsvärdet ligger över kassavärdet
+    kassa_ref = golv is not None and not sjalvfin and runway is not None
+    under = bool(kassa_ref and golv >= 0)
+    if kassa_ref and not under: dn, dn_ref = golv, "kassavärde"
+    elif bot is not None: dn, dn_ref = bot, "årsbotten"
+    else: dn, dn_ref = None, None
+    kvot = min(up, 100.0) / max(abs(dn), 10.0) if up_state == "ok" and dn is not None else None   # uppsida (högst 100 %) mot nedsida (minst 10 %)
+    r1 = lambda x: None if x is None else round(float(x), 1)
+    return dict(up=r1(up), up_state=up_state, ej=orsak, mal_up=r1(mal_up), n_an=None if n_an is None else int(n_an), dn=r1(dn), dn_ref=dn_ref, bot=r1(bot),
+                golv=r1(golv), net=None if net is None else round(net), under=under, runway=runway, kvot=None if kvot is None else round(kvot, 2))
+
+
 def main():
     o = pd.read_csv(HER / "bio_ohlc.csv", parse_dates=["Datum"]).sort_values(["Ticker", "Datum"])
     inf = pd.read_csv(HER / "bio_info.csv", parse_dates=["Nasta_rapport"]).set_index("Ticker")
@@ -213,6 +241,7 @@ def main():
         ev0 = next((e for e in ev_l if e["typ"] != "Planerat"), None) or (ev_l[0] if ev_l else None)
         fonster_p, fonster_t = katalysatorfonster(besked, plan)
         inr = inraknat(g, ev_l, IDX)
+        bal = balans(last, hi52, lo52, fi["mc"], cash, None if nz(i.totalDebt) is None else nz(i.totalDebt) / 1e6, sjalvfin, runway, fi["utsp1"], ret(60), nz(i.targetMeanPrice), nz(i.numberOfAnalystOpinions))
         sweet = bool(besked is not None and 45 <= besked <= 70 and ev0 is not None and ev0.get("fas") in ("Fas 2", "Fas 3"))
         z = dict(t=t, namn=re.sub(r"\s*\(publ\.?\)", "", str(i.longName)).strip(), industri=i.industry, mc=round(fi["mc"] / 1e9, 2), akt_k=fi["akt_k"], kf_k=fi["kf_k"], fvarn=[dict(l=a, t=b_) for a, b_ in fi["varn"]],
                  em=None if fi["emission"] is None or (not fi["netto"] and pd.notna(fi["emission"].Netto_MSEK)) else dict(d=str(fi["emission"].Datum.date()), n=round(fi["netto"] / 1e6), rw0=fi["rw_fore"], k0=None if fi["rapport_kassa"] is None else round(fi["rapport_kassa"] / 1e6), l=fi["emission"].Kalla, x=re.sub(r"(\d)\.(\d)", r"\1,\2", str(fi["emission"].Not))), kurs=round(last, 2),
@@ -226,7 +255,7 @@ def main():
                  mal=nz(i.targetMeanPrice), analytiker=nz(i.numberOfAnalystOpinions), rek=nz(i.recommendationKey),
                  besked=ev_l, pipeline=pipeline, besked_dagar=besked, plan_dagar=plan, rapport=rap,
                  lead_kod=lead_kod, lead=BOLAGSFAS.get(lead_kod, "Ingen aktiv fas"), fas_vikt=fas_vikt, fas_lista=[BOLAGSFAS[k_] for k_ in sorted(set(koder), key=lambda k_: -FAS_ORD[k_])],
-                 inr=inr, fas23=bool({"fas2", "fas3"} & set(koder)), sweet=sweet, fonster_p=fonster_p, fonster_t=fonster_t, tek=tek, specialist=specialist,
+                 inr=inr, bal=bal, fas23=bool({"fas2", "fas3"} & set(koder)), sweet=sweet, fonster_p=fonster_p, fonster_t=fonster_t, tek=tek, specialist=specialist,
                  skuld=None if nz(i.totalDebt) is None else round(i.totalDebt / 1e6), kop180=round(float(kp180.Belopp.sum())) if len(kp180) else 0, kop180_n=int(len(kp180)),
                  orphan=str(bb.Orphan) if bb is not None else "Okänt", orphan_d=str(bb.Orphan_detalj) if bb is not None else "", behov=str(bb.Behov) if bb is not None else "Okänt",
                  behov_t=str(bb.Behov_text) if bb is not None else "", to_ext=str(bb.TO_ext) if bb is not None else "Okänt", konv_lan=str(bb.Konv_lan) if bb is not None else "Okänt",
@@ -269,6 +298,7 @@ def main():
         if z["kop180"] >= 2.5e5: U.append((f"Insynsköp 6 mån {z['kop180'] / 1e6:.1f} MSEK", f"{z['kop180_n']} köp av ledande befattningshavare senaste 180 dagarna."))
         if sjalvfin: U.append(("Självfinansierad", "Positivt kassaflöde från verksamheten: ingen emissionsrisk på kort sikt."))
         elif runway is not None and runway >= 24: U.append((f"Kassa för {runway:.0f} mån", "Pengarna räcker över två år med dagens förbrukning."))
+        if bal["under"]: U.insert(0, ("Under kassavärde", f"Börsvärdet ({fi['mc'] / 1e6:.0f} MSEK) ligger under kassan minus skulder ({bal['net']} MSEK) enligt Yahoo. Marknaden räknar då med stor förbrukning eller att pipelinen blir värdelös. Kassan kan vara gammal och minskar varje månad."))
         if blank is not None and blank >= 5 and kop > 0: U.append(("Möjlig blankningsklämma", "Hög blankning och insynsköp samtidigt: en positiv nyhet kan tvinga blankare att köpa tillbaka."))
         if blank_f is not None and blank_f <= -0.5: U.append((f"Blankning minskar {blank_f:+.1f} pp", "Blankarna täcker."))
         # pressmeddelanden: flaggade först (en per dag och flaggtyp, svenska/engelska dubbletter bort), annars de senaste

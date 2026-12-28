@@ -60,6 +60,22 @@ input[type=text],input[type=number],select{font:14px var(--f-body);padding:8px 1
 .pills{display:flex;flex-wrap:wrap;gap:5px}
 .pill{font:600 12px/1.2 var(--f-body);padding:3px 8px;border-radius:5px;white-space:nowrap}
 .pill.hard{background:var(--bad-soft);color:var(--bad)} .pill.mjuk{background:var(--warn-soft);color:var(--warn)} .pill.upp{background:var(--good-soft);color:var(--good)} .pill.ok{background:var(--surface2);color:var(--muted)}
+.bal{display:flex;flex-direction:column;gap:5px;min-width:0}
+.bx{display:grid;grid-template-columns:minmax(0,1fr) 2px minmax(0,1fr);align-items:center}
+.bx .h{height:8px;background:var(--surface2);display:flex}
+.bx .h.d{justify-content:flex-end;border-radius:4px 0 0 4px}.bx .h.u{border-radius:0 4px 4px 0}
+.bx .h i{display:block;height:100%}
+.bx .h.d i{background:var(--bad);border-radius:4px 0 0 4px}.bx .h.u i{background:var(--good);border-radius:0 4px 4px 0}
+.bx .h i.lang{background:repeating-linear-gradient(135deg,var(--good) 0 3px,var(--good-soft) 3px 6px)}
+.bx .mid{height:16px;background:var(--ink);opacity:.55}
+.bn,.bc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.bn{font:500 12px/1.35 var(--f-mono)}
+.bn .d b{color:var(--bad);font-weight:600}.bn .u b{color:var(--good);font-weight:600}
+.bn .u{text-align:right}
+.bn small{display:block;font:400 11px/1.3 var(--f-body);color:var(--muted)}
+.bn .mu{color:var(--muted)}
+.bc .pills.u{justify-content:flex-end}
+.bc .pill{white-space:normal}
 .px{text-align:right;font:500 14px var(--f-mono)} .px small{display:block;font-size:12px}
 .pos{color:var(--good)} .neg{color:var(--bad)}
 .detail{padding:6px 14px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px}
@@ -115,7 +131,8 @@ footer{font-size:13px;color:var(--muted);max-width:80ch}
   .kr{grid-template-columns:64px minmax(0,1fr)} .kr .vn{grid-column:2;text-align:left}
   .rowhead{grid-template-columns:24px minmax(0,1fr) 96px;grid-template-areas:"rk nm px" "rk sc sc" "rk pl pl"}
   .rowhead .rk{grid-area:rk;align-self:start;padding-top:3px}
-  .rowhead .nm{grid-area:nm}.rowhead .score{grid-area:sc}.rowhead .pills{grid-area:pl}.rowhead .px{grid-area:px}
+  .rowhead .nm{grid-area:nm}.rowhead .score{grid-area:sc}.rowhead .pills{grid-area:pl}.rowhead .bal{grid-area:pl}
+  .bc .pills{grid-area:auto}.bc{grid-template-columns:minmax(0,1fr)}.bc .pills.u{justify-content:flex-start}.bn{font-size:11px}.rowhead .px{grid-area:px}
 }
 .sf{padding:2px 14px 12px 56px;display:flex;flex-direction:column;gap:4px}
 .sf-kort{margin:0;font-size:14px;line-height:1.5;max-width:100ch;text-wrap:pretty}
@@ -197,9 +214,12 @@ footer{font-size:13px;color:var(--muted);max-width:80ch}
         <option value="runway">Sortera: längst kassa</option>
         <option value="ret20">Sortera: minst uppgång 20 d</option>
         <option value="kop">Sortera: störst insynsköp (6 mån)</option>
+        <option value="kvot">Sortera: uppsida mot nedsida</option>
+        <option value="nedmin">Sortera: minst nedsida</option>
       </select>
     </div>
     <div class="chips" id="chips" role="group" aria-label="Filter"></div>
+    <p class="small muted" style="margin:0">Staplen under varje bolag visar avstånd, inte prognos: åt vänster (rött) ned till kassavärdet eller årsbotten, åt höger (grönt) upp till årstoppen. Håll muspekaren över staplen för förklaring, och läs <b>Så räknas poängen</b> längst ned.</p>
     <div class="list" id="list"></div>
   </section>
 
@@ -224,6 +244,9 @@ footer{font-size:13px;color:var(--muted);max-width:80ch}
       <p><b>Studieregistret.</b> Fas 2- och fas 3-studier där bolaget är huvudsponsor hämtas från ClinicalTrials.gov. Studiens beräknade primära slutdatum (inom ett år) räknas som en planerad händelse med låg vikt, eftersom resultat oftast redovisas 1–4 månader efter. Avbrutna eller pausade fas 2/3-studier ger varning, och en studie som slutat rekrytera och passerat sitt slutdatum utan resultat ger en signal om att data kan vara nära. Registret uppdateras av bolagen själva och kan släpa.</p>
       <p><b>Sektorn.</b> Bolagets över- eller underavkastning mot XBI och OMXSPI och indexets förklaringsgrad (R², dagsavkastning senaste året, XBI med en dags fördröjning eftersom USA stänger efter Stockholm) visas under Tekniska timingindikatorer. De ingår inte i poängen.</p>
       <p><b>Fas och sannolikhet.</b> Procenten vid en händelse är branschsnitt för att läkemedelsprojekt klarar nästa steg (fas 1 ca 52 %, fas 2 ca 29 %, fas 3 ca 58 %, registrering ca 90 %). Det säger inget om det enskilda bolagets data eller om kursen: marknaden har oftast redan räknat in en del av chansen.</p>
+      <p><b>Uppsida och nedsida (staplarna).</b> Staplarna visar avstånd till referensnivåer, inte prognoser. Grön stapel åt höger: kursen upp till 52-veckorstoppen. Röd stapel åt vänster: kursen ned till kassavärdet, där börsvärdet motsvarar kassa minus skulder om pipelinen skulle bli värdelös (före fortsatt förbrukning; kassan kommer från Yahoo och kan vara gammal). För självfinansierade bolag, bolag utan kassadata och bolag vars börsvärde redan ligger under kassavärdet används i stället 52-veckorsbotten. Skalan går till 100 % åt varje håll; en skrafferad grön stapel betyder mer än 100 % och siffran visar det exakta värdet.</p>
+      <p><b>Ej jämförbar uppsida.</b> Har antalet aktier ökat med minst 50 % på ett år eller har kursen fallit minst 60 % på 60 dagar, är årstoppen satt före utspädningen eller raset, och uppsidan visas inte. Över +150 % till toppen betyder att kursen ligger långt under toppen: siffran visas men räknas inte i kvoten. Riktkursen visas bara med minst två analytiker och kan vara gammal.</p>
+      <p><b>Uppsida mot nedsida.</b> Sorteringen och filtret använder kvoten uppsida (högst 100 %) delat med nedsida (minst 10 %). Bolag utan jämförbar uppsida hamnar sist. Kvoten mäter avstånd, inte chans: den säger inget om hur sannolikt det är att kursen når nivån.</p>
     </div>
   </details>
 
@@ -254,7 +277,7 @@ function calc(){
   return post;
 }
 const FILT=[["alla","Alla"],["bra","Bra grund och timing"],["fas23","Fas 2/3"],["sweet","Sweet spot (fas 2/3, 45–70 d)"],["fonster","Katalysator 30–90 d"],["besked","Daterat besked inom 90 d"],
-  ["kassa","Kassa 12 mån+ eller självfinansierad"],["insid","Insynsköp 6 mån"],["spec","Specialistägare"],["orphan","Särläkemedel"],["ack","Ackumulering eller divergens"],["nytt","Nytt pressmeddelande ≤7 d"],["lugn","Utan röd varning"]];
+  ["kassa","Kassa 12 mån+ eller självfinansierad"],["kassa18","Kassa 18 mån+ eller självfinansierad"],["balans","Uppsida över nedsida"],["nara","Nära eller under kassavärde"],["insid","Insynsköp 6 mån"],["spec","Specialistägare"],["orphan","Särläkemedel"],["ack","Ackumulering eller divergens"],["nytt","Nytt pressmeddelande ≤7 d"],["lugn","Utan röd varning"]];
 function ok(z){
   const hard=z.ned.some(w=>w.sev==="hard"), d=z.besked_dagar, t=z.tek;
   switch(state.f){
@@ -265,6 +288,9 @@ function ok(z){
     case "fonster": return d!=null&&d>=30&&d<=90;
     case "besked": return d!=null&&d<=90;
     case "kassa": return z.sjalvfin||(z.runway!=null&&z.runway>=12);
+    case "kassa18": return z.sjalvfin||(z.runway!=null&&z.runway>=18);
+    case "balans": return !!z.bal&&z.bal.kvot!=null&&z.bal.kvot>=1;
+    case "nara": return !!z.bal&&(z.bal.under||(z.bal.dn_ref==="kassavärde"&&z.bal.dn>=-40));
     case "insid": return z.kop180>=250000;
     case "spec": return z.specialist;
     case "orphan": return z.orphan==="Ja";
@@ -278,21 +304,49 @@ function chips(){
 }
 function sorter(){
   const s=state.sort, big=1e9;
-  const v={samlad:z=>-z.samlad,vad:z=>-z.vad,nar:z=>-z.nar,besked:z=>z.besked_dagar==null?big:z.besked_dagar,runway:z=>z.sjalvfin?-big:z.runway==null?big:-z.runway,ret20:z=>z.ret20,kop:z=>-z.kop180}[s];
+  const v={samlad:z=>-z.samlad,vad:z=>-z.vad,nar:z=>-z.nar,besked:z=>z.besked_dagar==null?big:z.besked_dagar,runway:z=>z.sjalvfin?-big:z.runway==null?big:-z.runway,ret20:z=>z.ret20,kop:z=>-z.kop180,kvot:z=>z.bal&&z.bal.kvot!=null?-z.bal.kvot:big,nedmin:z=>z.bal&&z.bal.dn!=null?Math.abs(z.bal.dn):big}[s];
   return (a,b)=>v(a)-v(b);
+}
+const pcap=(arr,n,kl)=>{const sh=arr.slice(0,n), mer=arr.slice(n);
+  return sh.map(w=>`<span class="pill ${kl(w)}" title="${esc(w.t)}">${esc(w.l)}</span>`).join("")
+    +(mer.length?`<span class="pill ok" title="${esc(mer.map(w=>w.l+": "+w.t).join("\n"))}">+${mer.length} till</span>`:"");};
+function baltip(z){
+  const b=z.bal||{}, t=[];
+  if(b.dn==null) t.push("Nedsida: saknas.");
+  else if(b.dn_ref==="kassavärde") t.push(`Nedsida: kursen ned till kassavärdet, där börsvärdet motsvarar kassa minus skulder (${fmt(b.net)} MSEK) om pipelinen skulle bli värdelös. Före fortsatt förbrukning${b.runway!=null?` (kassan räcker ${fmt(b.runway,0)} mån)`:""}. Kassan kommer från Yahoo och kan vara gammal.`);
+  else t.push(`Nedsida: kursen ned till 52-veckorsbotten${b.under?". Börsvärdet ligger redan under kassavärdet":""}.`);
+  if(b.up_state==="ej") t.push(`Uppsida visas inte: ${b.ej}, så årstoppen är satt före det och går inte att jämföra.`);
+  else if(b.up==null) t.push("Uppsida: saknas.");
+  else t.push(`Uppsida: kursen upp till 52-veckorstoppen${b.up_state==="lang"?". Över +150 %: kursen ligger långt under toppen och toppen är ingen realistisk referens":""}.`);
+  t.push("Referensnivåer, inte prognoser.");
+  return t.join(" ");
+}
+const r0=x=>Math.round(x)||0;
+const balkort=z=>{const b=z.bal||{}; return `<span class="pos">${b.up_state==="ej"?"uppsida: ej jämförbar":b.up==null?"uppsida: saknas":sgn(r0(b.up),0)+" % till årstopp"}</span> / <span class="neg">${b.dn==null?"nedsida: saknas":sgn(r0(b.dn),0)+" % till "+b.dn_ref}</span>`};
+function balblock(z){
+  const b=z.bal||{};
+  const dW=b.dn==null?0:Math.min(Math.abs(b.dn),100);
+  const uOk=(b.up_state==="ok"||b.up_state==="lang")&&b.up!=null, uW=uOk?Math.min(Math.max(b.up,0),100):0;
+  const dS=b.dn_ref==="kassavärde"&&b.net!=null?`kassa − skulder ${fmt(b.net)} MSEK`:b.under?"under kassavärde":"";
+  const uS=b.up_state==="ej"?b.ej:b.up_state==="lang"?"långt under toppen":b.mal_up!=null?`riktkurs ${sgn(r0(b.mal_up),0)} % (${b.n_an} analytiker)`:"";
+  const ned=[...z.ned].sort((a,c)=>(a.sev==="hard"?0:1)-(c.sev==="hard"?0:1)), nh=ned.filter(w=>w.sev==="hard").length;
+  const tip=esc(baltip(z));
+  return `<span class="bal">
+    <span class="bx" role="img" aria-label="${tip}" title="${tip}"><span class="h d"><i style="width:${dW}%"></i></span><span class="mid"></span><span class="h u"><i${uOk&&b.up>100?' class="lang"':""} style="width:${uW}%"></i></span></span>
+    <span class="bn"><span class="d">${b.dn==null?`<span class="mu">Nedsida saknas</span>`:`<b>${sgn(r0(b.dn),0)} %</b> till ${esc(b.dn_ref)}`}${dS?`<small>${esc(dS)}</small>`:""}</span>
+      <span class="u">${b.up_state==="ej"?`<span class="mu">Uppsida: ej jämförbar</span>`:b.up==null?`<span class="mu">Uppsida saknas</span>`:`<b>${sgn(r0(b.up),0)} %</b> till årstopp`}${uS?`<small>${esc(uS)}</small>`:""}</span></span>
+    <span class="bc"><span class="pills">${pcap(ned,Math.max(3,nh),w=>w.sev)||'<span class="pill ok">Inga varningar</span>'}</span><span class="pills u">${pcap(z.upp,3,()=>"upp")||'<span class="pill ok">Inga signaler</span>'}</span></span>
+  </span>`;
 }
 function rad(z,i){
   const open=state.open.has(z.t);
-  const ord={hard:0,upp:1,mjuk:2};
-  const all=[...z.ned.map(w=>({k:w.sev,l:w.l,t:w.t})),...z.upp.map(u=>({k:"upp",l:u.l,t:u.t}))].sort((a,b)=>ord[a.k]-ord[b.k]);
-  const pills=all.map(w=>`<span class="pill ${w.k}" title="${esc(w.t)}">${esc(w.l)}</span>`);
   const head=`<button class="rowhead" data-t="${z.t}" aria-expanded="${open}">
     <span class="rk">${i+1}</span>
     <span class="nm"><b>${esc(z.namn)}</b><span class="sub">${esc(z.t.replace(".ST",""))}${z.mc>0?" · "+fmt(z.mc,1)+" Mdr":""} · ${esc(z.lead)}${z.orphan==="Ja"?" · särläkemedel":""}</span></span>
     <span class="score" title="${esc(z.lage)}"><span class="n">${z.samlad}</span><span class="sb">
       <span class="b"><span>Vad</span><span class="track"><i style="width:${z.vad}%"></i></span><b>${z.vad}</b></span>
       <span class="b"><span>När</span><span class="track n"><i style="width:${z.nar}%"></i></span><b>${z.nar}</b></span></span></span>
-    <span class="pills">${pills.slice(0,6).join("")||'<span class="pill ok">Inga signaler</span>'}</span>
+    ${balblock(z)}
     <span class="px">${fmt(z.kurs,2)}<small class="${cls(z.d1)}">${sgn(z.d1)} %</small></span></button>`;
   return `<div class="item">${head}${sfblock(z)}${open?detalj(z):""}</div>`;
 }
@@ -316,6 +370,7 @@ function sflong(z){
   const nyckel=kvt([
     ["Kurs",`${fmt(z.kurs,2)} kr <span class="${cls(z.d1)}">(${sgn(z.d1)} % idag)</span>`],
     ["Från årstopp",`<span class="${cls(z.fran_topp)}">${sgn(z.fran_topp,0)} %</span>`],
+    ["Avstånd upp / ned",balkort(z)],
     ["Uppgång 20 d / 60 d / 1 år",`<span class="${cls(z.ret20)}">${sgn(z.ret20,0)} %</span> / <span class="${cls(z.ret60)}">${sgn(z.ret60,0)} %</span> / <span class="${cls(z.ret250)}">${sgn(z.ret250,0)} %</span>`],
     ["Börsvärde",z.mc>0?`${fmt(z.mc,2)} Mdr SEK`:"saknas"],
     ["Kassa (kan släpa)",z.cash==null?"–":`${fmt(z.cash)} MSEK · ${z.sjalvfin?"klassad som självfinansierad":z.runway==null?"–":fmt(z.runway,0)+" mån"}`],
