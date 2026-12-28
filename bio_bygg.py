@@ -120,6 +120,31 @@ def sf_data(t, SFT, SFS, dsf):
     r["stale"] = bool(n["skal"])
     return r
 
+def inraknat(g, ev_l, IDX):
+    """Indikation på om nästa händelse kan vara inräknad: kursens rörelse de senaste 60 handelsdagarna mot XBI och OMXSPI, samt volymen mot normal.
+    Det är en indikation, aldrig ett svar: en uppgång kan bero på annat, och ingen uppgång betyder inte att allt är oprisat."""
+    nxt = next((e for e in ev_l if e["typ"] != "Planerat"), None) or (ev_l[0] if ev_l else None)
+    if nxt is None or len(g) < 61: return None
+    c = g.Close
+    r20 = float((c.iloc[-1] / c.iloc[-21] - 1) * 100); r60 = float((c.iloc[-1] / c.iloc[-61] - 1) * 100)
+    o60 = {}
+    try:
+        rl = bx.rel_index(g[["Datum", "Close"]], IDX) if IDX else {}
+        for k, v in rl.items():
+            if v.get("o60") is not None: o60[k.replace("^", "")] = v["o60"]
+    except Exception:
+        o60 = {}
+    vol20 = float(g.Volume.tail(20).mean() / max(g.Volume.tail(126).mean(), 1))
+    ref = min(o60.values()) if o60 else None          # den strängaste jämförelsen: mot det index bolaget slår minst
+    if ref is None: bed, niva = "Jämförelse mot index saknas.", "okänt"
+    elif ref >= 40: bed, niva = "Kursen har stigit klart mer än både sektorn och Stockholmsbörsen sedan 60 handelsdagar. En del av ett positivt utfall kan redan vara inräknat, men uppgången kan ha andra orsaker.", "hog"
+    elif ref >= 15: bed, niva = "Kursen har gått starkare än indexen de senaste 60 handelsdagarna. Det kan tyda på att marknaden räknar med ett positivt besked, men det är inte belagt.", "forhojd"
+    elif max(o60.values()) <= -20: bed, niva = "Kursen har gått klart svagare än indexen. Marknaden verkar inte räkna med ett positivt utfall, eller räknar med risk (till exempel kapitalbehov).", "lag"
+    else: bed, niva = "Ingen tydlig uppräkning mot indexen de senaste 60 handelsdagarna.", "neutral"
+    if vol20 >= 1.8 and niva in ("hog", "forhojd"): bed += " Volymen är dessutom klart över normal."
+    if r60 <= -60 or r60 >= 150: bed += " Kursserien kan vara påverkad av emission eller sammanläggning; tolka försiktigt."
+    return dict(h=nxt["h"][:90], dg=nxt["dg"], d=nxt["d"], r20=round(r20, 1), r60=round(r60, 1), o60=o60, vol=round(vol20, 2), bed=bed, niva=niva)
+
 def main():
     o = pd.read_csv(HER / "bio_ohlc.csv", parse_dates=["Datum"]).sort_values(["Ticker", "Datum"])
     inf = pd.read_csv(HER / "bio_info.csv", parse_dates=["Nasta_rapport"]).set_index("Ticker")
@@ -187,6 +212,7 @@ def main():
         tek, rs_ = teknik(g, round(ret(20), 1))
         ev0 = next((e for e in ev_l if e["typ"] != "Planerat"), None) or (ev_l[0] if ev_l else None)
         fonster_p, fonster_t = katalysatorfonster(besked, plan)
+        inr = inraknat(g, ev_l, IDX)
         sweet = bool(besked is not None and 45 <= besked <= 70 and ev0 is not None and ev0.get("fas") in ("Fas 2", "Fas 3"))
         z = dict(t=t, namn=re.sub(r"\s*\(publ\.?\)", "", str(i.longName)).strip(), industri=i.industry, mc=round(fi["mc"] / 1e9, 2), akt_k=fi["akt_k"], kf_k=fi["kf_k"], fvarn=[dict(l=a, t=b_) for a, b_ in fi["varn"]],
                  em=None if fi["emission"] is None or (not fi["netto"] and pd.notna(fi["emission"].Netto_MSEK)) else dict(d=str(fi["emission"].Datum.date()), n=round(fi["netto"] / 1e6), rw0=fi["rw_fore"], k0=None if fi["rapport_kassa"] is None else round(fi["rapport_kassa"] / 1e6), l=fi["emission"].Kalla, x=re.sub(r"(\d)\.(\d)", r"\1,\2", str(fi["emission"].Not))), kurs=round(last, 2),
@@ -200,7 +226,7 @@ def main():
                  mal=nz(i.targetMeanPrice), analytiker=nz(i.numberOfAnalystOpinions), rek=nz(i.recommendationKey),
                  besked=ev_l, pipeline=pipeline, besked_dagar=besked, plan_dagar=plan, rapport=rap,
                  lead_kod=lead_kod, lead=BOLAGSFAS.get(lead_kod, "Ingen aktiv fas"), fas_vikt=fas_vikt, fas_lista=[BOLAGSFAS[k_] for k_ in sorted(set(koder), key=lambda k_: -FAS_ORD[k_])],
-                 fas23=bool({"fas2", "fas3"} & set(koder)), sweet=sweet, fonster_p=fonster_p, fonster_t=fonster_t, tek=tek, specialist=specialist,
+                 inr=inr, fas23=bool({"fas2", "fas3"} & set(koder)), sweet=sweet, fonster_p=fonster_p, fonster_t=fonster_t, tek=tek, specialist=specialist,
                  skuld=None if nz(i.totalDebt) is None else round(i.totalDebt / 1e6), kop180=round(float(kp180.Belopp.sum())) if len(kp180) else 0, kop180_n=int(len(kp180)),
                  orphan=str(bb.Orphan) if bb is not None else "Okänt", orphan_d=str(bb.Orphan_detalj) if bb is not None else "", behov=str(bb.Behov) if bb is not None else "Okänt",
                  behov_t=str(bb.Behov_text) if bb is not None else "", to_ext=str(bb.TO_ext) if bb is not None else "Okänt", konv_lan=str(bb.Konv_lan) if bb is not None else "Okänt",

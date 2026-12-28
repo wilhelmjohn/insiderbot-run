@@ -350,6 +350,13 @@ function sfseg(){
   const n=state.sm.size, m=state.sfhide?"av":n===A.length?"lang":n===0?"kort":"";
   document.querySelectorAll("#sfseg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sfm===m)));
 }
+function inr(z){
+  const q=z.inr; if(!q) return "";
+  const idx=Object.entries(q.o60||{}).map(([k,v])=>`${esc(k)} ${v>=0?"+":""}${fmt(v,0)} pp`).join(", ");
+  const col=q.niva==="hog"?"var(--bad,#b3261e)":q.niva==="forhojd"?"var(--accent)":"inherit";
+  return `<div style="margin:10px 0 0"><b>Inräknat? (indikation)</b><p class="small" style="margin:4px 0 0;color:${col}">${esc(q.bed)}</p>`+
+   `<p class="small muted" style="margin:4px 0 0">Händelse: ${esc(q.h)} (${esc(q.d)}, om ${q.dg} d). Kurs senaste 60 handelsdagar ${q.r60>=0?"+":""}${fmt(q.r60,0)} % (20 d ${q.r20>=0?"+":""}${fmt(q.r20,0)} %)${idx?`; mot index: ${idx}`:""}; volym 20 d: ${fmt(q.vol,1)}× 6-månadersnivån. Det är en indikation, inte ett svar: uppgången kan ha andra orsaker.</p></div>`;
+}
 function tidslinje(z){
   const W=420,H=58,x=d=>10+(W-20)*Math.min(Math.max(d,0),120)/120, d=z.besked_dagar, p=z.plan_dagar;
   const zon=`<rect x="${x(30)}" y="14" width="${x(90)-x(30)}" height="16" rx="3" fill="var(--accent)" opacity=".14"/><rect x="${x(45)}" y="14" width="${x(70)-x(45)}" height="16" rx="3" fill="var(--accent)" opacity=".34"/><line x1="10" x2="${W-10}" y1="22" y2="22" stroke="var(--line)"/>`;
@@ -395,7 +402,7 @@ function detalj(z){
   // 2.1 fönster
   const dtxt=z.besked_dagar!=null?`<span class="big">${z.besked_dagar}</span> dagar till datumsatt händelse`:z.plan_dagar!=null?`<span class="big">ca ${z.plan_dagar}</span> dagar till planerad milstolpe (bara period känd)`:`<span class="big">–</span> ingen känd händelse`;
   const rap=z.rapport!=null?`<p class="small" style="margin:6px 0 0">Nästa rapport om <b>${z.rapport} d</b> (Yahoo, kan vara uppskattat).</p>`:"";
-  const fon=`<div class="tl">${dtxt}${tidslinje(z)}<div class="small muted">Mörk zon: 45–70 d (sweet spot). Ljus zon: 30–90 d (run-up).${z.sweet?' <b style="color:var(--accent)">Sweet spot: fas 2/3 och 45–70 d.</b>':""}</div>${kv([["Fönsterbedömning",esc(z.fonster_t)],["Nästa händelses fas",esc((z.besked.find(e=>e.typ!=="Planerat")||z.besked[0]||{}).fas||"–")]])}${rap}</div>`;
+  const fon=`<div class="tl">${dtxt}${tidslinje(z)}<div class="small muted">Mörk zon: 45–70 d (sweet spot). Ljus zon: 30–90 d (run-up).${z.sweet?' <b style="color:var(--accent)">Sweet spot: fas 2/3 och 45–70 d.</b>':""}</div>${kv([["Fönsterbedömning",esc(z.fonster_t)],["Nästa händelses fas",esc((z.besked.find(e=>e.typ!=="Planerat")||z.besked[0]||{}).fas||"–")]])}${inr(z)}${rap}</div>`;
   // 2.2 teknik
   const rl=t.rsi==null?"–":t.rsi>70?`<b class="neg">${fmt(t.rsi,0)} · överköpt</b>`:t.rsi<30?`<b class="warnc">${fmt(t.rsi,0)} · översåld</b>`:`<b>${fmt(t.rsi,0)}</b> · neutral`;
   const rel=t.sma20==null||t.sma50==null?"–":z.kurs>t.sma20&&t.sma20>t.sma50?'<b class="pos">över båda, SMA 20 > SMA 50</b>':z.kurs>t.sma20&&z.kurs>t.sma50?"över båda":z.kurs>t.sma50?"över SMA 50, under SMA 20":'<b class="neg">under SMA 50</b>';
