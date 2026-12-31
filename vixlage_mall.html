@@ -2,7 +2,7 @@
 <html lang="sv"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VIX-läge</title>
-<meta name="claude:search" content="Visar när det är läge att vara kort VIX-terminer: VIX mot VIX3M de senaste två åren med perioder inne och ute, dagens läge, senaste bytena med hur positionen gick efter varje byte och hur regeln gått sedan 2011 mot S&amp;P 500. Underlag för Vontobels mini future short VIX på Nordnet.">
+<meta name="claude:search" content="Visar när det är läge att vara kort VIX-terminer: VIX mot VIX3M de senaste två åren med perioder inne och ute, dagens läge, senaste bytena med hur positionen gick efter varje byte, en tillfällig signal efter VIX-toppar med dess affärer och hur regeln gått sedan 2011 mot S&amp;P 500. Underlag för Vontobels mini future short VIX på Nordnet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
@@ -52,6 +52,15 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
   <h2>Senaste bytena</h2>
   <div class="mut">Positionen: kort VIX med ca 0,5x hävstång (räknat med VIXY), köpt och såld samma kväll som signalen, efter 0,3 % spread vid köp och sälj och 0,95 % avgift per år. På ute-raderna står vad kort VIX hade gett under tiden man var ute. d = börsdagar.</div>
   <div class="scroll"><table id="bytab"></table></div>
+</section>
+
+<section>
+  <h2 id="tph">Tillfällig signal: efter en VIX-topp</h2>
+  <div class="state"><span class="big" id="tpl"></span><span class="mut" id="tpl2"></span></div>
+  <div class="mut">Köp kort VIX (ca 0,5x) samma kväll när VIX har varit över 25 någon gång de senaste 20 börsdagarna, har fallit minst 20 % från toppen och ligger under VIX3M. Håll 20 börsdagar, eller sälj tidigare om VIX går över VIX3M. Notis i kvällskollen vid köp och sälj. Siffrorna är efter 0,3 % spread vid köp och sälj; kassaränta resten av tiden är inte medräknad.</div>
+  <div class="kpis" id="tpk"></div>
+  <div class="scroll"><table id="tpt"></table></div>
+  <div class="scroll"><table id="tpa"></table></div>
 </section>
 
 <section>
@@ -109,6 +118,17 @@ $('kpis').innerHTML=[[pc(F.strategi_ar),'per år, regeln'],[pc(F.index_ar),'per 
  .map(([b,t])=>`<div class="k"><b class="n">${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
 $('artab').innerHTML='<thead><tr><th>År</th><th>Regeln</th><th>S&amp;P 500</th></tr></thead><tbody>'+D.ar.slice().reverse().map(([y,s,i])=>`<tr><td>${y}${y==new Date(D.uppdaterad).getFullYear()?' (hittills)':''}</td><td class="n ${cls(s)}">${pc(s)}</td><td class="n ${cls(i)}">${pc(i)}</td></tr>`).join('')+'</tbody>';
 
+
+const P=D.topp;
+if(P){const F2=P.facit,R=P.regel,la=P.affarer[P.affarer.length-1];
+  $('tpl').textContent=P.kop_idag?'Köp i kväll':P.salj_idag?'Sälj i kväll':P.aktiv?'Inne, kort VIX':'Ingen signal';
+  $('tpl').classList.add(P.aktiv||P.kop_idag?'in':'out');
+  $('tpl2').textContent=P.aktiv?`Köpt ${ddy(la.start)}, ${pc(la.resultat)} hittills, ${P.dagar_kvar} börsdagar kvar.`:`Högsta VIX senaste 20 börsdagarna ${nf(P.vmax)}, nu ${pc(P.fran_topp,0)} från den. Signal kräver topp över ${R.topp} och fall på minst ${Math.round(R.fall*100)} %.`;
+  $('tpk').innerHTML=[[pc(F2.ar),'per år sedan 2011'],[pc(F2.dd,0),'största fall'],[pc(F2.ar5),'per år, senaste 5 åren'],[nf(F2.affarer_ar,1).replace(',0',''),'affärer per år'],[Math.round(F2.vinst*100)+' %','vinnande affärer'],[pc(F2.snitt),'snitt per affär'],[pc(F2.samsta),'sämsta affär'],[Math.round(F2.inne*100)+' %','av tiden inne']]
+   .map(([b,t])=>`<div class="k"><b class="n">${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  $('tpt').innerHTML='<thead><tr><th>Köpt</th><th>Såld</th><th>VIX-topp</th><th>VIX vid köp</th><th>Resultat</th></tr></thead><tbody>'+P.affarer.slice().reverse().map(x=>`<tr><td>${ddy(x.start)}</td><td>${x.slut?ddy(x.slut)+(x.orsak==='kvot'?' (kvot)':''):'pågår'}</td><td class="n">${nf(x.topp)}</td><td class="n">${nf(x.vix)}</td><td class="n ${cls(x.resultat)}">${pc(x.resultat)} <span class="mut">${x.dagar} d</span></td></tr>`).join('')+'</tbody>';
+  $('tpa').innerHTML='<thead><tr><th>År</th><th>Tillfällig signal</th></tr></thead><tbody>'+P.arsvis.slice(-6).reverse().map(([y,v])=>`<tr><td>${y}</td><td class="n ${cls(v)}">${pc(v)}</td></tr>`).join('')+'</tbody>';
+}
 function yr(){
   const svg=$('yr'),W=svg.clientWidth,S=D.serie,n=S.length,L=40,R=10,T1=8,B1=230,T2=252,B2=338;
   const x=i=>L+(W-L-R)*i/(n-1), bw=(W-L-R)/(n-1);
