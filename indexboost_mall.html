@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f6f6f7,#1c1d20);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#cfd1d5,#2c2e33);--acc:#ff4f00;--acc2:light-dark(#2b2d31,#c9ccd1);--up:light-dark(#1b7a45,#5fcf8c);--dn:light-dark(#b33a2e,#f08a80);--band:light-dark(rgba(255,79,0,.13),rgba(255,79,0,.2))}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f6f6f7,#1c1d20);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#cfd1d5,#2c2e33);--acc:#ff4f00;--acc2:light-dark(#2b2d31,#c9ccd1);--up:light-dark(#1b7a45,#5fcf8c);--dn:light-dark(#b33a2e,#f08a80);--band:light-dark(rgba(255,79,0,.13),rgba(255,79,0,.2));--inband:light-dark(rgba(27,122,69,.16),rgba(95,207,140,.2))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-inline:max(16px,env(safe-area-inset-left,0px));padding-block:20px 48px}
@@ -54,9 +54,9 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;
 .sw{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 </style>
 <section>
-  <h2><span class="ixn">OMXS30</span> senaste året, signaldagar markerade</h2>
+  <h2><span class="ixn">OMXS30</span> senaste året, signaler och perioder på 2x</h2>
   <div class="chart"><svg id="yr" height="380"></svg>
-    <div class="lgd"><span><i class="sw" style="background:var(--band)"></i>Signal (VIX över 30 eller RSI under 30)</span><span><i class="sw" style="background:var(--acc)"></i>Gräns 30</span></div>
+    <div class="lgd"><span><i class="sw" style="background:var(--inband)"></i>Inne, 2x</span><span><i class="sw" style="background:var(--acc)"></i>Signaldag (VIX över 30 eller RSI under 30)</span><span><i class="sw" style="background:var(--acc)"></i>Gräns 30</span></div>
   </div>
 </section>
 
@@ -77,7 +77,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;
   <div class="mut">Facit med kostnader enligt Nordnet (1 % ränta på lånedelen, 0,15 % spread per köp och sälj). Köp och sälj vid öppning dagen efter signalen.</div>
   <div class="kpis" id="kpis"></div>
   <div class="chart"><svg id="eq" height="260"></svg>
-    <div class="lgd"><span><i class="sw" style="background:var(--acc)"></i>Strategin</span><span><i class="sw" style="background:var(--acc2)"></i>Behålla <span class="ixn">OMXS30</span></span><span>Logaritmisk skala, 1 = start</span></div>
+    <div class="lgd"><span><i class="sw" style="background:var(--acc)"></i>Strategin</span><span><i class="sw" style="background:var(--acc2)"></i>Behålla <span class="ixn">OMXS30</span></span><span><i class="sw" style="background:var(--inband)"></i>Inne, 2x</span><span>Logaritmisk skala, 1 = start</span></div>
   </div>
   <h2 style="font-size:17px;margin-top:6px">Senaste perioderna</h2>
   <div class="scroll"><table id="factab"></table></div>
@@ -136,13 +136,21 @@ function gauge(svg,val,min,max,lim,above){
   svg.innerHTML=s;
 }
 
+function inne(d){
+  const P=(D.facit.perioder_alla||[]).slice(); const fi=D.facit.inne;
+  if(fi) P.push([fi.in,'9999-12-31']);
+  for(const [a,b] of P) if(d>=a&&d<b) return true;
+  return false;
+}
 function yr(){
   const svg=$('yr'),W=svg.clientWidth,S=D.serie,n=S.length,L=44,R=10;
   const strips=[[10,190,D.namn||'OMXS30',1],[214,290,'VIX',2],[304,370,'RSI(9)',3]];
   const x=i=>L+(W-L-R)*i/(n-1);
   let s='';
-  // signalband
-  S.forEach((r,i)=>{if(r[4]) s+=`<rect x="${x(i)-(W-L-R)/(n-1)/2}" y="6" width="${Math.max(1.5,(W-L-R)/(n-1))}" height="368" fill="${css('--band')}"/>`});
+  // perioder inne (2x) som gröna fält, signaldagar som orange streck överst
+  const bw=(W-L-R)/(n-1);
+  S.forEach((r,i)=>{if(inne(r[0])) s+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="6" width="${Math.max(1.2,bw).toFixed(2)}" height="368" fill="${css('--inband')}"/>`});
+  S.forEach((r,i)=>{if(r[4]) s+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="0" width="${Math.max(1.5,bw).toFixed(2)}" height="6" fill="${css('--acc')}"/>`});
   for(const [y0,y1,name,k] of strips){
     const vals=S.map(r=>r[k]);let lo=Math.min(...vals),hi=Math.max(...vals);
     if(k===2){lo=Math.min(lo,10);hi=Math.max(hi,35)} if(k===3){lo=0;hi=100}
@@ -162,6 +170,7 @@ function eq(){
   const all=K.flatMap(r=>[r[1],r[2]]),lo=Math.log(Math.min(...all)*.95),hi=Math.log(Math.max(...all)*1.05);
   const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(Math.log(v)-lo)/(hi-lo));
   let s='';
+  {const bw=(W-L-R)/(n-1);K.forEach((r,i)=>{if(i&&inne(r[0])) s+=`<rect x="${(x(i)-bw).toFixed(1)}" y="${T}" width="${Math.max(1,bw).toFixed(2)}" height="${H-T-B}" fill="${css('--inband')}"/>`})}
   for(const t of [0.5,1,2,4,8,16,32,64,128,256].filter(t=>Math.log(t)>lo&&Math.log(t)<hi)) s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--line')}"/><text x="${L-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${t}</text>`;
   const span=+K[n-1][0].slice(0,4)-+K[0][0].slice(0,4),st=Math.max(2,Math.ceil(span/Math.max(3,Math.floor((W-L-R)/50))));let ly='';K.forEach((r,i)=>{const yy=r[0].slice(0,4);if(yy!==ly&&+yy%st===0&&x(i)<W-20&&x(i)>L+10){s+=`<text x="${x(i)}" y="${H-6}" font-size="11" text-anchor="middle" fill="${css('--mute')}">${yy}</text>`}ly=yy});
   s+=`<polyline fill="none" stroke="${css('--acc2')}" stroke-width="1.5" points="${K.map((r,i)=>x(i).toFixed(1)+','+y(r[2]).toFixed(1)).join(' ')}"/>`;
