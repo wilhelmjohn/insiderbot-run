@@ -1,7 +1,7 @@
 name: VIX-läge
 
-# Kort VIX när VIX stänger under VIX3M (vixlage.py). Skriver vixlage.json och vixlage.html i datarepot och skickar
-# ntfy-notis när läget byts. Den schemalagda Claude-uppgiften "Indexboost sida" publicerar vixlage.html på morgonen.
+# Kort VIX när Indexboost på S&P 500 är inne och VIX ligger under VIX3M (vixlage.py, upplägg 2026-12-31).
+# ntfy-notis vid köp och sälj (kvällskoll med kvall=true före USA-stängning, bekräftelse efter). Den schemalagda
 on:
   schedule:
     - cron: "55 21 * * 1-5"   # efter USA-stängningen (GitHub startar ofta senare)
