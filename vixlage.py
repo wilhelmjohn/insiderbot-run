@@ -83,6 +83,21 @@ sammanf = {"fran": ds(df.index[0]), "strategi_ar": round(eq[-1] ** (1 / yrs) - 1
 ch = df.inne.ne(df.inne.shift(1)) & df.index.to_series().gt(df.index[0])
 byten = [{"dag": ds(t), "till": "inne" if df.inne.loc[t] else "ute", "vix": round(float(df.vix.loc[t]), 2),
           "v3": round(float(df.v3.loc[t]), 2), "kvot": round(float(df.kvot.loc[t]), 3)} for t in df.index[ch]]
+# hur positionen gick under varje period (byte samma kväll, −0,5x dagligen, avgift och spread in och ut).
+# In-rad: resultat tills nästa ut (eller hittills). Ut-rad: vad kort VIX hade gett under ute-perioden (utan kostnader).
+idx = {t: i for i, t in enumerate(df.index)}
+rr = np.r_[0, np.diff(df.vixy.values) / df.vixy.values[:-1]]
+for k, b in enumerate(byten):
+    i0 = idx[pd.Timestamp(b["dag"])]
+    nxt = idx[pd.Timestamp(byten[k + 1]["dag"])] if k + 1 < len(byten) else None
+    i1 = nxt if nxt is not None else len(df) - 1
+    if b["till"] == "inne":
+        slut = min(i1 + 1, len(df) - 1) if nxt is not None else i1   # dagen efter ut-signalen bär säljspreaden
+        b["resultat"] = round(float(eq[slut] / eq[i0] - 1), 4)
+    else:
+        b["resultat"] = round(float(np.prod(1 - EXP * rr[i0 + 1:i1 + 1]) - 1), 4)
+    b["dagar"] = int(i1 - i0)
+    b["pagar"] = nxt is None
 sista = df.iloc[-1]
 sedan = byten[-1]["dag"] if byten else ds(df.index[0])
 n = 520

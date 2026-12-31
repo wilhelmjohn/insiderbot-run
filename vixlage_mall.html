@@ -50,6 +50,7 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 
 <section>
   <h2>Senaste bytena</h2>
+  <div class="mut">Positionen: kort VIX med ca 0,5x hävstång (räknat med VIXY), köpt och såld samma kväll som signalen, efter 0,3 % spread vid köp och sälj och 0,95 % avgift per år. På ute-raderna står vad kort VIX hade gett under tiden man var ute. d = börsdagar.</div>
   <div class="scroll"><table id="bytab"></table></div>
 </section>
 
@@ -95,8 +96,11 @@ $('lage').textContent=(D.bytte_idag?(inne?'In i morgon: ':'Ut i morgon: '):'')+(
 $('lage').classList.add(inne?'in':'out');
 $('lage2').textContent=`${D.bytte_idag?'Bytte i dag':'Sedan '+ddy(D.sedan)}. VIX ${nf(D.vix)} mot VIX3M ${nf(D.v3)}, kvot ${nf(D.kvot)}.`;
 
-const rad=b=>`<tr><td>${ddy(b.dag)}</td><td>${b.till==='inne'?'In':'Ut'}</td><td class="n">${nf(b.vix)}</td><td class="n">${nf(b.v3)}</td><td class="n">${nf(b.kvot)}</td></tr>`;
-$('bytab').innerHTML='<thead><tr><th>Dag</th><th>Byte</th><th>VIX</th><th>VIX3M</th><th>Kvot</th></tr></thead><tbody>'+D.byten.slice().reverse().map(rad).join('')+'</tbody>';
+const pos=b=>b.resultat==null?'<td class="n">–</td>':b.till==='inne'
+  ?`<td class="n ${cls(b.resultat)}"><b>${pc(b.resultat)}</b> <span class="mut">${b.pagar?'hittills, ':''}${b.dagar} d</span></td>`
+  :`<td class="n mut">ute, kort hade gett ${pc(b.resultat)} på ${b.dagar} d</td>`;
+const rad=b=>`<tr><td>${ddy(b.dag)}</td><td>${b.till==='inne'?'In':'Ut'}</td><td class="n">${nf(b.vix)}</td><td class="n">${nf(b.v3)}</td><td class="n">${nf(b.kvot)}</td>${pos(b)}</tr>`;
+$('bytab').innerHTML='<thead><tr><th>Dag</th><th>Byte</th><th>VIX</th><th>VIX3M</th><th>Kvot</th><th>Positionen</th></tr></thead><tbody>'+D.byten.slice().reverse().map(rad).join('')+'</tbody>';
 
 const F=D.facit;
 $('fach').textContent=`Regeln sedan ${F.fran.slice(0,4)}: ${pc(F.strategi_ar)} per år mot ${pc(F.index_ar)} för S&P 500`;
