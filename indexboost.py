@@ -27,7 +27,7 @@ LANK = os.environ.get("INDEXBOOST_LANK", "https://claude.ai/artifact/HRCHPPWP655
 STATE = Path("indexboost_notis.json")
 INDEX = [  # nyckel, Yahoo-ticker, namn, facit från, papper från
     ("omx", "^OMX", "OMXS30", "2008-11-20", None),
-    ("sp500", "^GSPC", "S&P 500", "1990-01-02", "2026-12-28"),
+    ("sp500", "^GSPC", "S&P 500", "1990-01-02", "2026-12-14"),  # från 14 dec så att pågående perioden (signal 14/12, köp 15/12) ingår, Wilhelms val 31/12
     ("ndx", "^NDX", "Nasdaq-100", "1990-01-02", "2026-12-28"),
 ]
 
@@ -117,7 +117,7 @@ for nyckel, tk, namn, facit_start, pap_start in INDEX:
     v = vix.reindex(c.index).ffill()
     sig = (v > 30) | (rsi < 30)
     dagar = list(c.index)
-    start = max(a.start, pap_start) if pap_start else a.start
+    start = pap_start if pap_start else a.start
     pap = kor(start)
     fac = kor(facit_start)
     fk = fac["kurva"]
