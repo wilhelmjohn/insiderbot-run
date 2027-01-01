@@ -139,6 +139,13 @@ footer{font-size:13px;color:var(--muted);max-width:80ch}
 .sf-tk{margin:2px 0 0;font-size:14px;line-height:1.5;max-width:100ch;text-wrap:pretty;border-left:3px solid var(--accent);padding:1px 0 1px 10px}
 .sf-tk b{font:700 12px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin-right:6px}
 .sf-tk em{font-style:normal;color:var(--muted);font-size:12px}
+.scn{margin:8px 0 0;max-width:100ch;border:1px solid var(--line,rgba(127,127,127,.3));border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.5}
+.scn .sh{font:700 12px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin-right:6px}
+.scn .sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:6px 0 2px}
+.scn .sg>div{min-width:0}
+.scn .sv{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.scn details{margin-top:4px}.scn summary{cursor:pointer;color:var(--muted);font-size:12.5px}
+@media (max-width:560px){.scn .sg{grid-template-columns:1fr}}
 .sf-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 .sf-tog{all:unset;box-sizing:border-box;cursor:pointer;font:600 13px var(--f-body);color:var(--accent);text-decoration:underline;text-underline-offset:2px;padding:4px 0}
 .sf-tog:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
@@ -246,6 +253,7 @@ footer{font-size:13px;color:var(--muted);max-width:80ch}
       <p><b>Fas och sannolikhet.</b> Procenten vid en händelse är branschsnitt för att läkemedelsprojekt klarar nästa steg (fas 1 ca 52 %, fas 2 ca 29 %, fas 3 ca 58 %, registrering ca 90 %). Det säger inget om det enskilda bolagets data eller om kursen: marknaden har oftast redan räknat in en del av chansen.</p>
       <p><b>Uppsida och nedsida (staplarna).</b> Staplarna visar avstånd till referensnivåer, inte prognoser. Grön stapel åt höger: kursen upp till 52-veckorstoppen. Röd stapel åt vänster: kursen ned till kassavärdet, där börsvärdet motsvarar kassa minus skulder om pipelinen skulle bli värdelös (före fortsatt förbrukning; kassan kommer från Yahoo och kan vara gammal). För självfinansierade bolag, bolag utan kassadata och bolag vars börsvärde redan ligger under kassavärdet används i stället 52-veckorsbotten. Skalan går till 100 % åt varje håll; en skrafferad grön stapel betyder mer än 100 % och siffran visar det exakta värdet.</p>
       <p><b>Ej jämförbar uppsida.</b> Har antalet aktier ökat med minst 50 % på ett år eller har kursen fallit minst 60 % på 60 dagar, är årstoppen satt före utspädningen eller raset, och uppsidan visas inte. Över +150 % till toppen betyder att kursen ligger långt under toppen: siffran visas men räknas inte i kvoten. Riktkursen visas bara med minst två analytiker och kan vara gammal.</p>
+      <p><b>Kurs vid besked.</b> För bolag med ett tydligt kommande besked uppskattar jag kursen direkt efter ett positivt och ett negativt utfall. Negativt utgår från kassan per aktie, förbrukningen och det som finns kvar i bolaget. Positivt utgår från tidigare kursnivåer, analytikernas riktkurser, marknadens storlek och hur liknande besked har tagits emot. Av de två spannen räknas vilken chans dagens kurs motsvarar, att jämföra med branschsnittet för fasen. Uppskattningarna skrivs för hand och markeras när kursen rört sig mer än 25 % sedan dess.</p>
       <p><b>Uppsida mot nedsida.</b> Sorteringen och filtret använder kvoten uppsida (högst 100 %) delat med nedsida (minst 10 %). Bolag utan jämförbar uppsida hamnar sist. Kvoten mäter avstånd, inte chans: den säger inget om hur sannolikt det är att kursen når nivån.</p>
     </div>
   </details>
@@ -277,7 +285,7 @@ function calc(){
   return post;
 }
 const FILT=[["alla","Alla"],["bra","Bra grund och timing"],["fas23","Fas 2/3"],["sweet","Sweet spot (fas 2/3, 45–70 d)"],["fonster","Katalysator 30–90 d"],["besked","Daterat besked inom 90 d"],
-  ["kassa","Kassa 12 mån+ eller självfinansierad"],["kassa18","Kassa 18 mån+ eller självfinansierad"],["balans","Uppsida över nedsida"],["nara","Nära eller under kassavärde"],["insid","Insynsköp 6 mån"],["spec","Specialistägare"],["orphan","Särläkemedel"],["ack","Ackumulering eller divergens"],["nytt","Nytt pressmeddelande ≤7 d"],["lugn","Utan röd varning"]];
+  ["kassa","Kassa 12 mån+ eller självfinansierad"],["kassa18","Kassa 18 mån+ eller självfinansierad"],["balans","Uppsida över nedsida"],["nara","Nära eller under kassavärde"],["insid","Insynsköp 6 mån"],["spec","Specialistägare"],["orphan","Särläkemedel"],["ack","Ackumulering eller divergens"],["nytt","Nytt pressmeddelande ≤7 d"],["lugn","Utan röd varning"],["scen","Med kursscenario"]];
 function ok(z){
   const hard=z.ned.some(w=>w.sev==="hard"), d=z.besked_dagar, t=z.tek;
   switch(state.f){
@@ -289,6 +297,7 @@ function ok(z){
     case "besked": return d!=null&&d<=90;
     case "kassa": return z.sjalvfin||(z.runway!=null&&z.runway>=12);
     case "kassa18": return z.sjalvfin||(z.runway!=null&&z.runway>=18);
+    case "scen": return !!z.scen;
     case "balans": return !!z.bal&&z.bal.kvot!=null&&z.bal.kvot>=1;
     case "nara": return !!z.bal&&(z.bal.under||(z.bal.dn_ref==="kassavärde"&&z.bal.dn>=-40));
     case "insid": return z.kop180>=250000;
@@ -354,12 +363,25 @@ const klipp=(s,n)=>s.length<=n?s:s.slice(0,n).replace(/\s+\S*$/,"")+"…";
 const httpsOk=u=>/^https:\/\//.test(u||"");
 const SFL={FDA:"FDA/EMA",Studieresultat:"Studie",Emission:"Emission",Avtal:"Avtal",Godkännande:"Godkännande",Varning:"Varning",Insiderinfo:"Insiderinfo",Notering:"Notering",Ägare:"Ägare",Återköp:"Återköp"};
 const lank=(u,tx)=>httpsOk(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(tx)}</a>`:esc(tx);
+function scnblock(z){
+  const q=z.scen; if(!q) return "";
+  const sp=(o)=>`${fmt(o.lag,o.lag<2?2:o.lag<20?1:0)}–${fmt(o.hog,o.hog<2?2:o.hog<20?1:0)} kr`;
+  const pc=(o)=>`${sgn(o.pl,0)} till ${sgn(o.ph,0)} %`;
+  const impl=q.impl==null?"":`<div class="small" style="margin-top:4px">Kursen i dag motsvarar ungefär <b>${q.impl} % chans</b> för ett positivt besked${q.bas!=null?` (branschsnitt ${esc(q.fas.replace(/\s*\(.*\)/,"").toLowerCase())}: ${q.bas} %)`:""}. Grov räkning: bara två utfall och ingen hänsyn till tid eller emissioner.</div>`;
+  const gam=q.gammal?`<div class="small" style="margin-top:4px;color:var(--bad)">Uppskattningen gjordes ${esc(q.upd)} vid ${fmt(q.kurs_vid,q.kurs_vid<20?2:1)} kr. Kursen har rört sig ${sgn(q.rorelse,0)} % sedan dess${q.alder>60?" och texten är över 60 dagar gammal":""}, så den kan vara inaktuell.</div>`:"";
+  return `<div class="scn"><div><span class="sh">Kurs vid besked</span><b>${esc(q.h)}</b> <span class="small muted">· ${esc(q.d)}</span></div>
+    <div class="sg"><div><span class="small muted">Positivt</span><div class="sv pos">${sp(q.pos)}</div><span class="small pos">${pc(q.pos)}</span></div>
+    <div><span class="small muted">Negativt</span><div class="sv neg">${sp(q.neg)}</div><span class="small neg">${pc(q.neg)}</span></div></div>
+    ${impl}${gam}
+    <details><summary>Så har jag resonerat</summary><p class="small" style="margin:6px 0 0"><b>Positivt:</b> ${esc(q.pos.text)}</p><p class="small" style="margin:6px 0 0"><b>Negativt:</b> ${esc(q.neg.text)}</p>${q.kom?`<p class="small" style="margin:6px 0 0"><b>Min läsning:</b> ${esc(q.kom)}</p>`:""}<p class="small muted" style="margin:6px 0 0">Min uppskattning ${esc(q.upd)}, inte en prognos eller ett köpråd. Spannen gäller kursen direkt efter beskedet, allt annat lika.</p></details></div>`;
+}
 function sfblock(z){
   const s=z.sf; if(!s||state.sfhide) return "";
   const o=state.sm.has(z.t);
   const nytt=s.stale?`<span class="pill mjuk" title="Det har hänt något sedan texten skrevs. Se Nytt sedan texten skrevs under Läs mer.">Nytt sedan texten</span>`:"";
   return `<div class="sf"><p class="sf-kort">${esc(s.kort)}</p>
     ${s.tolk_kort?`<p class="sf-tk"><b>Min tolkning</b>${esc(s.tolk_kort)} <em>(bedömning, inte fakta)</em></p>`:""}
+    ${scnblock(z)}
     <div class="sf-row"><button class="sf-tog" data-t="${z.t}" aria-expanded="${o}" aria-controls="sfl-${z.t}">${o?"Visa mindre":"Läs mer"}</button><span class="small muted">Text skriven ${esc(s.upd)}</span>${nytt}</div>
     ${o?sflong(z):""}</div>`;
 }

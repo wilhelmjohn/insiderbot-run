@@ -120,6 +120,20 @@ def sf_data(t, SFT, SFS, dsf):
     r["stale"] = bool(n["skal"])
     return r
 
+def scenario(x, kurs):
+    """Min uppskattning av kursen direkt efter ett positivt respektive negativt besked (bio_scenario.json, skrivs för hand).
+    Implicit chans = var dagens kurs ligger mellan mitten av de två spannen. Bara två utfall, ingen tidsdiskontering: en grov läsning."""
+    if not x or not kurs: return None
+    pm, nm = (x["pos"]["lag"] + x["pos"]["hog"]) / 2, (x["neg"]["lag"] + x["neg"]["hog"]) / 2
+    impl = None if pm <= nm else max(0.0, min(100.0, 100 * (kurs - nm) / (pm - nm)))
+    pct = lambda v: round(100 * (v / kurs - 1))
+    rorelse = 100 * (kurs / x["kurs_vid"] - 1) if x.get("kurs_vid") else 0
+    alder = int((IDAG - pd.Timestamp(x["uppdaterad"])).days)
+    return dict(h=x["handelse"], d=x.get("datum", ""), fas=FAS.get(x.get("fas", ""), ("", None))[0], bas=FAS.get(x.get("fas", ""), ("", None))[1],
+                pos=dict(x["pos"], pl=pct(x["pos"]["lag"]), ph=pct(x["pos"]["hog"])), neg=dict(x["neg"], pl=pct(x["neg"]["lag"]), ph=pct(x["neg"]["hog"])),
+                impl=None if impl is None else round(impl), kom=x.get("kommentar", ""), upd=x["uppdaterad"], kurs_vid=x.get("kurs_vid"),
+                rorelse=round(rorelse, 1), alder=alder, gammal=bool(abs(rorelse) >= 25 or alder > 60))
+
 def inraknat(g, ev_l, IDX):
     """Indikation på om nästa händelse kan vara inräknad: kursens rörelse de senaste 60 handelsdagarna mot XBI och OMXSPI, samt volymen mot normal.
     Det är en indikation, aldrig ett svar: en uppgång kan bero på annat, och ingen uppgång betyder inte att allt är oprisat."""
@@ -184,6 +198,7 @@ def main():
     pm = pd.read_csv(pmf, parse_dates=["Datum"]).fillna("") if pmf.exists() else pd.DataFrame(columns=["Ticker", "Datum", "Rubrik", "Lank", "Flagga"])
     cal = sorted(o.Datum.unique())[-N:]; ci = pd.DatetimeIndex(cal)
     SFT, SFS = bio_sf.jlas(bio_sf.TEXT), bio_sf.jlas(bio_sf.STATE)
+    SCN = bio_sf.jlas(HER / "bio_scenario.json")
     IDX, ST, SL = bx.las_index(), bx.las_studier(), bx.las_studielogg()
     FLG = bx.las_flaggning()
     FAS_PROB = {"fas2": FAS["fas2"], "fas3": FAS["fas3"]}
@@ -343,8 +358,13 @@ def main():
                        m20=rd(g.set_index("Datum").Close.rolling(20).mean().reindex(ci).ffill()), m50=rd(g.set_index("Datum").Close.rolling(50).mean().reindex(ci).ffill()),
                        rsi=[None if pd.isna(v) else round(float(v), 1) for v in rs_.reindex(g.index).set_axis(g.Datum).reindex(ci).ffill()], ev=evk)
         z["sf"] = sf_data(t, SFT, SFS, dsf)
+        z["scen"] = scenario(SCN.get(t), z["kurs"])
         out.append(z)
     out.sort(key=lambda z: -z["samlad"])
+    for z in out:
+        q = z["scen"]
+        if q and q["gammal"]:
+            print(f"KONTROLL scenario {z['t']}: kursen {q['rorelse']:+.0f} % sedan uppskattningen ({q['upd']}), se över bio_scenario.json")
     # katalysatorkalender: alla kommande händelser (datumsatta och planerade) inom ett år
     kal = []
     for z in out:
