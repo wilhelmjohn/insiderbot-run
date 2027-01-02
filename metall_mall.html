@@ -34,6 +34,7 @@ tr.hl td{font-weight:600}tr.grp td{color:var(--mute);font-size:12px;letter-spaci
 .st.ja{background:var(--band);color:var(--up)}.st.nej{background:var(--line);color:var(--mute)}
 .sr .nm{font-weight:500}.sr .vl{text-align:right}.sr .tx{grid-column:2/4;font-size:13px;color:var(--mute)}
 .bar{grid-column:2/4;position:relative;height:8px;border-radius:4px;background:var(--line);margin:4px 0 2px}.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--mute)}.bar i.on{background:var(--up)}.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}.bar span{position:absolute;top:10px;font-size:11px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}.sr.wb{padding-bottom:6px}.sr .tx.b2{margin-top:14px}
+.hban{border-radius:12px;padding:14px 16px;background:var(--band);border:1px solid var(--up);display:flex;flex-direction:column;gap:6px}.hban .t{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--up);font-weight:600}.hban .b{font-size:24px;font-weight:600;line-height:1.2}.hban .prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.hban .prog i{display:block;height:100%;background:var(--up)}.hban .s{font-size:14px;color:var(--mute)}
 details.om{background:var(--card);border-radius:10px;padding:10px 14px;font-size:14px}details.om summary{cursor:pointer;font-weight:500}details.om ul{margin:8px 0 2px;padding-left:18px;display:flex;flex-direction:column;gap:6px}
 .tag{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin-left:6px}.tag.bast{color:var(--up)}
 .chart{background:var(--card);border-radius:10px;padding:12px 8px 6px;position:relative}
@@ -49,6 +50,8 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
   <div><h1>Metallkollen</h1><div class="mut" id="upd"></div></div>
   <div class="met" id="met"></div>
 </section>
+
+<div class="hban" id="hban" hidden></div>
 
 <section>
   <h2>Fallsignalen</h2>
@@ -75,6 +78,7 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
   <h2>Vändning och hävstång</h2>
   <div class="mut">Hävstång i gruvbolagen har bara fungerat när GDX först fallit minst 30 % och sedan stängt över sitt 50-dagarssnitt: då slipper man det fallande skedet där hävstången slår hårdast. Köp direkt vid fallet med 2x gav −78 % som sämsta affär. Förvarningarna kommer tidigare men är svagare. RSI-divergens och korsning av MA20 gav sämre resultat och visas inte.</div>
   <div class="sig" id="vand"></div>
+  <div class="scroll"><table id="havaff"></table></div>
 </section>
 
 <section>
@@ -165,6 +169,13 @@ const MAXF=0.8;
 $('sig').innerHTML=D.signaler.map(s=>{const f=Math.min(MAXF,Math.max(0,-s.franTopp))/MAXF*100,g=s.grans/MAXF*100;return `<div class="sr wb"><span class="st ${s.aktiv?'ja':'nej'}">${s.aktiv?'PÅ':'AV'}</span><span class="nm">${esc(s.namn)}<span class="tag ${BT[s.betyg][1]}">${BT[s.betyg][0]}</span></span><span class="vl n ${s.aktiv?'pos':'mut'}">${pc(s.franTopp,0)}</span><div class="bar" aria-hidden="true"><i class="${s.aktiv?'on':''}" style="width:${f.toFixed(1)}%"></i><b style="left:${g.toFixed(1)}%"></b><span style="left:${g.toFixed(1)}%">gräns −${Math.round(s.grans*100)} %</span></div><span class="tx b2">${s.aktiv?`Under gränsen sedan ${ddy(s.sedan)}.`:`Gränsen nås vid ${nf(s.nivå)}, ${pc(s.kvar,0)} härifrån.`} <b>Test:</b> ${esc(s.test)}</span></div>`}).join('');
 
 $('vand').innerHTML=(D.vand||[]).map(v=>{const kv=v.id==='v_SG';const f=x=>kv?nf(x,4):nf(x);return `<div class="sr"><span class="st ${v.aktiv?'ja':'nej'}">${v.aktiv?'PÅ':'AV'}</span><span class="nm">${esc(v.namn)}<span class="tag ${v.typ==='havstang'?'bast':''}">${v.typ==='havstang'?'hävstång 2x':'förvarning'}</span></span><span class="vl n ${v.vs50>0?'pos':'mut'}">${pc(v.vs50)}</span><span class="tx">${v.aktiv?`På sedan ${ddy(v.sedan)}.`:`${v.over?'Över MA50':`Under MA50 (${f(v.kurs)} mot ${f(v.ma50)}, behöver ${pc(v.ma50/v.kurs-1)})`}${v.ifall?'':' · inte i fallläge'}.`} ${esc(v.test)}</span></div>`}).join('');
+{const H=D.hav&&D.hav.lage,b=$('hban');
+ if(H&&H.lage!=='ute'){b.hidden=false;
+  const top=H.lage==='kop'?'Köp 2x i morgon':H.lage==='salj'?'Sälj hävstången i morgon':`Dag ${H.dagar} av 20`;
+  const pr=H.lage==='kop'?0:Math.min(100,H.dagar/20*100);
+  b.innerHTML=`<span class="t">Hävstångsläge i gruvbolagen</span><span class="b">${top}</span>${H.lage==='kop'?'':`<div class="prog"><i style="width:${pr}%"></i></div>`}<span class="s">${H.lage==='kop'?`GDX stängde över sitt 50-dagarssnitt ${ddy(H.signal)} (${nf(H.signalkurs)} $) efter ett fall på över 30 %. Regeln: 2x från öppningen nästa dag i 20 börsdagar, t.ex. Leverage Shares 2x Gold Miners.`:`Köpt ${ddy(H.start)} för ${nf(H.kop)} $. GDX ${pc(H.res1)}, med 2x ungefär <b class="${cls(H.res2)}">${pc(H.res2)}</b>. ${H.lage==='salj'?'20 börsdagar har gått: sälj vid öppning.':`${H.kvar} börsdagar kvar, säljs runt ${ddy(H.slut_ca)}.`}`}</span>`;}
+}
+{const A=(D.hav&&D.hav.affarer)||[];if(A.length)$('havaff').innerHTML=`<caption class="mut" style="caption-side:top;text-align:left;padding-bottom:6px">Hävstångsaffärerna enligt regeln, senaste ${A.length}: köp vid öppning dagen efter signalen, sälj efter 20 börsdagar, 2x med daglig ombalansering, 2 % ränta och 0,2 % kostnad per köp och sälj. ${D.hav.plus} av ${D.hav.n} avslutade gick plus med 2x.</caption><thead><tr><th>Köpt</th><th>Kurs</th><th>Såld</th><th>GDX</th><th>2x</th></tr></thead><tbody>`+A.slice().reverse().map(x=>`<tr><td>${x.start?ddy(x.start):'i morgon'}</td><td class="n">${x.kop!=null?nf(x.kop):'–'}</td><td>${x.slut?ddy(x.slut):x.start?'pågår':'–'}</td><td class="n ${cls(x.res1)}">${pc(x.res1)}</td><td class="n ${cls(x.res2)}"><b>${pc(x.res2)}</b></td></tr>`).join('')+'</tbody>'}
 const E=D.egna||[];
 $('egna').innerHTML=E.length?`<div class="scroll"><table><thead><tr><th>Bolag</th><th>Antal</th><th>Köpt</th><th>Nu</th><th>Resultat</th><th>Stopp</th></tr></thead><tbody>${E.map(p=>`<tr><td>${esc(p.namn||p.ticker)} <span class="mut">${esc(p.ticker)}</span></td><td class="n">${p.antal??'–'}</td><td class="n">${nf(p.kurs)} <span class="mut">${p.datum?dd(p.datum):''}</span></td><td class="n">${nf(p.nu)}</td><td class="n ${cls(p.res)}"><b>${pc(p.res)}</b></td><td class="n ${p.under_stopp?'neg':''}">${p.stopp?nf(p.stopp):'–'}${p.under_stopp?' · under':''}</td></tr>`).join('')}</tbody></table></div>`
  :'<div class="empty">Inga positioner inlagda ännu. Säg till i chatten när du köper (bolag, antal, kurs och stopp), så följs de här med notis om kursen går under stoppet.</div>';

@@ -206,6 +206,38 @@ vand = [
 vand[2]["ifall"] = bool(signaler[0]["aktiv"]); vand[2]["aktiv"] = bool(vand[2]["over"] and signaler[0]["aktiv"])
 vand[2]["kurs"] = r4(gsr.iloc[-1], 4); vand[2]["ma50"] = r4(gsr.rolling(50).mean().iloc[-1], 4)
 
+# ---- hävstångsaffären: GDX ≥ 30 % under topp och stänger över MA50 → 2x från nästa öppning i 20 börsdagar ----
+HH, HL_, HF = 20, 2.0, 0.02
+m50g = c.rolling(50).mean()
+hsig = ((c / top - 1 <= -TROSKEL) & (c > m50g) & (c.shift(1) <= m50g.shift(1))).fillna(False).values
+hav, i = [], 0
+while i < N:
+    if hsig[i]:
+        if i + 1 >= N:
+            hav.append({"signal": ds(dagar[i]), "start": None, "kop": None, "slut": None, "salj": None, "dagar": 0,
+                        "res1": None, "res2": None, "signalkurs": r4(ci[i], 2)})
+            break
+        e = i + 1; ent = oi[e]; k = min(e + HH, N - 1)
+        slut = e + HH < N
+        path = np.r_[ci[e] / ent, ci[e + 1:k + 1] / ci[e:k]] if not slut else np.r_[ci[e] / ent, ci[e + 1:e + HH] / ci[e:e + HH - 1], oi[e + HH] / ci[e + HH - 1]]
+        r2 = float(np.prod(1 + HL_ * (path - 1) - (HL_ - 1) * HF / 252) * (1 - KOST) ** 2 - 1)
+        ex = oi[e + HH] if slut else ci[-1]
+        hav.append({"signal": ds(dagar[i]), "start": ds(dagar[e]), "kop": r4(ent, 2), "slut": ds(dagar[e + HH]) if slut else None,
+                    "salj": r4(ex, 2) if slut else None, "dagar": HH if slut else N - 1 - e + 1,
+                    "res1": r4(ex / ent * (1 - KOST) ** 2 - 1), "res2": r4(r2), "signalkurs": r4(ci[i], 2)})
+        i = e + HH if slut else N
+    else:
+        i += 1
+ha = hav[-1] if hav else None
+hlage = {"lage": "ute"}
+if ha and ha["start"] is None:
+    hlage = {"lage": "kop", **ha}
+elif ha and ha["slut"] is None:
+    kvar = HH - ha["dagar"]
+    slutdatum = ds(pd.bdate_range(dagar[-1], periods=kvar + 2)[-1])
+    hlage = {"lage": "salj" if kvar <= 0 else "inne", "kvar": max(kvar, 0), "slut_ca": slutdatum, **ha}
+hfacit = [x for x in hav if x["slut"]]
+
 bolag = []
 for tk, namn, typ in BOLAG:
     t = trend(px[tk]["Close"]); t.update(ticker=tk, namn=namn, typ=typ, valuta="SEK" if tk.endswith(".ST") else "USD")
@@ -232,7 +264,7 @@ serie = [[ds(t), r4(gser[t], 1), r4(sser[t], 2), r4(g200[t], 1), r4(s200[t], 2),
           int(expo[i] > 0), int(si[i])] for i, t in zip(range(N - n2, N), ser_idx)]
 
 ut = {"uppdaterad": idag, "guld": G, "silver": S_, "kvot": {"nu": r4(gs, 1), "snitt2": r4(kv[-504:].mean(), 1)},
-      "fall": lage_sig, "signaler": signaler, "vand": vand, "bolag": bolag, "egna": egna, "facit": facit, "ar": arlista, "kurva": kurva,
+      "fall": lage_sig, "signaler": signaler, "vand": vand, "hav": {"lage": hlage, "affarer": hav[-10:], "n": len(hfacit), "plus": sum(1 for x in hfacit if x["res2"] > 0)}, "bolag": bolag, "egna": egna, "facit": facit, "ar": arlista, "kurva": kurva,
       "papper": papper, "affarer": affarer[-14:], "serie": serie,
       "regler": {"troskel": TROSKEL, "hall": HALL, "kost": KOST}}
 print(json.dumps({"uppdaterad": idag, "fall": lage_sig, "guld": {k: G[k] for k in ("kurs", "vs200", "rsi9")},
@@ -271,6 +303,12 @@ for sg in signaler:
         continue   # täcks av fallsignalen ovan
     lagra("fall_" + sg["id"], sg["aktiv"], f"Metall: {sg['namn']} har fallit {round(sg['grans'] * 100)} %" if sg["aktiv"] else "",
           f"{sg['namn']} står {pc(sg['franTopp'])} från 1-årstoppen ({nf(sg['kurs'], 2)} mot topp {nf(sg['topp'], 2)}). {sg['test']}", 4)
+if hlage["lage"] == "kop":
+    lagra("hav_kop", hlage["signal"], "Metall: köp hävstång i gruvbolagen i morgon",
+          f"GDX stängde över MA50 ({nf(hlage['signalkurs'], 2)} $) efter ett fall på över 30 %. Regeln: 2x (t.ex. Leverage Shares 2x Gold Miners) från öppningen i morgon i {HH} börsdagar.", 5)
+if hlage["lage"] == "salj":
+    lagra("hav_salj", hlage["start"], "Metall: sälj hävstången i morgon",
+          f"{HH} börsdagar har gått sedan köpet {hlage['start']}. GDX {pc(hlage['res1'])}, med 2x ungefär {pc(hlage['res2'])}. Sälj vid öppning i morgon.", 5)
 for v in vand:
     prio = 5 if v["typ"] == "havstang" else 4
     lagra(v["id"], v["aktiv"], (("Metall: hävstångsläge i gruvbolagen" if v["typ"] == "havstang" else "Metall: förvarning, vändning på gång")
