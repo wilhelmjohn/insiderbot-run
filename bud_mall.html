@@ -50,7 +50,7 @@ details.old summary{cursor:pointer;color:var(--mut)}
 <div class="wrap">
   <header>
     <h1>Budbevakaren</h1>
-    <p class="lede">Pågående uppköpsbud på svenska aktier: vad du får om budet går igenom, hur mycket det blir per år och vad som händer om det faller.</p>
+    <p class="lede">Pågående uppköpsbud på svenska aktier: vad du får om budet går igenom och vad som händer om det faller.</p>
     <p class="foot" id="upd"></p>
   </header>
   <section id="aktiva" style="display:grid;gap:14px"></section>
@@ -58,7 +58,6 @@ details.old summary{cursor:pointer;color:var(--mut)}
   <section class="hjalp">
     <h2>Så läser du siffrorna</h2>
     <div><b>Spread</b>: budpris delat med kursen, minus 1. Det du tjänar om budet fullföljs.</div>
-    <div><b>Per år</b>: spreaden omräknad till årstakt fram till väntad utbetalning. Kort tid ger hög årstakt även för liten spread.</div>
     <div><b>Om budet faller</b>: kursen före budet jämfört med i dag. Det är risken du tar.</div>
     <div><b>Marknadens tro</b>: hur stor del av vägen från kursen före budet till budpriset som kursen har gått. Ett grovt mått på hur säker marknaden är.</div>
     <div><b>Läge</b> (grön markering): spread minst <span id="ls"></span> och minst <span id="la"></span> per år. Då kommer en notis, högst en gång i veckan per bolag.</div>
@@ -87,10 +86,9 @@ function kort(r){
       <div><div class="l">Bud</div><div class="v">${kr(r.bud)}</div></div>
       <div><div class="l">Kurs</div><div class="v">${kr(r.kurs)}</div></div>
       <div><div class="l">Spread</div><div class="v ${cls(r.spread)}">${pct(r.spread)}</div></div>
-      <div><div class="l">Per år</div><div class="v ${cls(r.arlig)}">${pct(r.arlig,0)}</div></div>
-    </div>
-    <div class="nums">
       <div><div class="l">Om budet faller</div><div class="v ${cls(r.nedsida)}">${pct(r.nedsida,0)}</div></div>
+    </div>
+    <div class="nums" style="grid-template-columns:1fr">
       ${sann}
     </div>
     <div class="meta"><span>Acceptfrist <b>${r.accept_slut?dat(r.accept_start)+"–"+dat(r.accept_slut):"ej känd"}</b>${acc?" · "+acc:""}</span><span>Utbetalning ca <b>${dat(r.utbetalning)}</b></span><span>Bud lagt <b>${dat(r.annonserad)}</b></span></div>
