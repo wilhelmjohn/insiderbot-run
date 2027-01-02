@@ -33,6 +33,8 @@ tr.hl td{font-weight:600}tr.grp td{color:var(--mute);font-size:12px;letter-spaci
 .sr .st{font-size:13px;font-weight:600;border-radius:5px;padding:1px 7px;align-self:center}
 .st.ja{background:var(--band);color:var(--up)}.st.nej{background:var(--line);color:var(--mute)}
 .sr .nm{font-weight:500}.sr .vl{text-align:right}.sr .tx{grid-column:2/4;font-size:13px;color:var(--mute)}
+.bar{grid-column:2/4;position:relative;height:8px;border-radius:4px;background:var(--line);margin:4px 0 2px}.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--mute)}.bar i.on{background:var(--up)}.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}.bar span{position:absolute;top:10px;font-size:11px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}.sr.wb{padding-bottom:6px}.sr .tx.b2{margin-top:14px}
+details.om{background:var(--card);border-radius:10px;padding:10px 14px;font-size:14px}details.om summary{cursor:pointer;font-weight:500}details.om ul{margin:8px 0 2px;padding-left:18px;display:flex;flex-direction:column;gap:6px}
 .tag{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin-left:6px}.tag.bast{color:var(--up)}
 .chart{background:var(--card);border-radius:10px;padding:12px 8px 6px;position:relative}
 .chart svg{display:block;width:100%}
@@ -56,7 +58,16 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 
 <section>
   <h2>Fallmätaren</h2>
-  <div class="mut">Hur långt varje instrument ligger från sin högsta stängning senaste året, mot gränsen som gav bäst utfall i testet (60 börsdagar efter första dagen under gränsen, sedan 2003). Notis när en gräns passeras.</div>
+  <div class="mut">Mäter hur djupt varje instrument har fallit från sin högsta stängning det senaste året. När fallet passerar gränsen slår mätaren om till PÅ, och du får en notis.</div>
+  <details class="om" open><summary>Så läser du den</summary>
+    <ul>
+      <li><b>Stapeln</b> går från toppen (0 %) till höger och fylls när kursen faller. Det svarta strecket är gränsen. Fylls stapeln förbi strecket är mätaren PÅ.</li>
+      <li><b>Gränsen</b> är olika för olika instrument. Den är det fall som historiskt har gett bäst utfall efteråt: fonder och silver behöver falla 30–40 %, enskilda silvergruvor 50 %, och guld bara 20 % eftersom det sällan faller mer.</li>
+      <li><b>Testet</b> under varje rad visar vad som hänt i snitt de 60 börsdagarna (ca tre månader) efter första dagen under gränsen, jämfört med vilken dag som helst ("normalt"). "Bättre än 96 %" betyder att köp vid gränsen slog 96 % av lika många slumpade köpdagar.</li>
+      <li><b>Märkningen</b> säger hur mycket testet går att lita på. <i>Bäst</i> och <i>bra</i> höll både i snitt och median. <i>Stor spridning</i> betyder att några få jättestudsar drar upp snittet medan en vanlig affär gav mindre, och att enskilda affärer gått riktigt illa. <i>Svag</i> betyder liten skillnad mot normalt.</li>
+      <li><b>PÅ betyder inte att botten är nådd.</b> Silver har legat under sin gräns sedan maj och fortsatt falla. Det betyder att oddsen för de närmaste månaderna historiskt varit bättre än vanligt. Ett sätt att använda den är att köpa i omgångar utan hävstång, och ta hävstång först vid vändningssignalen nedan.</li>
+    </ul>
+  </details>
   <div class="sig" id="sig"></div>
 </section>
 
@@ -150,7 +161,8 @@ $('lage2').textContent=FL.inne&&P?`Köpt ${ddy(P.start)} för ${nf(P.kop)} $, ${
 $('lage3').textContent=`GDX ${pc(FL.franTopp)} från 1-årstoppen ${nf(FL.topp)} $. Signalen gäller under ${nf(FL.grans)} $`+(FL.aktiv?`, och har legat på sedan ${ddy(FL.sedan)}.`:'. Den ligger inte på nu.');
 
 const BT={bast:['bäst i testet','bast'],bra:['bra i testet','bast'],ok:['medel',''],vild:['stor spridning',''],svag:['svag','']};
-$('sig').innerHTML=D.signaler.map(s=>`<div class="sr"><span class="st ${s.aktiv?'ja':'nej'}">${s.aktiv?'PÅ':'AV'}</span><span class="nm">${esc(s.namn)} <span class="mut">−${Math.round(s.grans*100)} %</span><span class="tag ${BT[s.betyg][1]}">${BT[s.betyg][0]}</span></span><span class="vl n ${s.aktiv?'pos':'mut'}">${pc(s.franTopp,0)}</span><span class="tx">${s.aktiv?`Under gränsen sedan ${ddy(s.sedan)}.`:`Gränsen ligger vid ${nf(s.nivå)}, ${pc(s.kvar,0)} härifrån.`} ${esc(s.test)}</span></div>`).join('');
+const MAXF=0.8;
+$('sig').innerHTML=D.signaler.map(s=>{const f=Math.min(MAXF,Math.max(0,-s.franTopp))/MAXF*100,g=s.grans/MAXF*100;return `<div class="sr wb"><span class="st ${s.aktiv?'ja':'nej'}">${s.aktiv?'PÅ':'AV'}</span><span class="nm">${esc(s.namn)}<span class="tag ${BT[s.betyg][1]}">${BT[s.betyg][0]}</span></span><span class="vl n ${s.aktiv?'pos':'mut'}">${pc(s.franTopp,0)}</span><div class="bar" aria-hidden="true"><i class="${s.aktiv?'on':''}" style="width:${f.toFixed(1)}%"></i><b style="left:${g.toFixed(1)}%"></b><span style="left:${g.toFixed(1)}%">gräns −${Math.round(s.grans*100)} %</span></div><span class="tx b2">${s.aktiv?`Under gränsen sedan ${ddy(s.sedan)}.`:`Gränsen nås vid ${nf(s.nivå)}, ${pc(s.kvar,0)} härifrån.`} <b>Test:</b> ${esc(s.test)}</span></div>`}).join('');
 
 $('vand').innerHTML=(D.vand||[]).map(v=>{const kv=v.id==='v_SG';const f=x=>kv?nf(x,4):nf(x);return `<div class="sr"><span class="st ${v.aktiv?'ja':'nej'}">${v.aktiv?'PÅ':'AV'}</span><span class="nm">${esc(v.namn)}<span class="tag ${v.typ==='havstang'?'bast':''}">${v.typ==='havstang'?'hävstång 2x':'förvarning'}</span></span><span class="vl n ${v.vs50>0?'pos':'mut'}">${pc(v.vs50)}</span><span class="tx">${v.aktiv?`På sedan ${ddy(v.sedan)}.`:`${v.over?'Över MA50':`Under MA50 (${f(v.kurs)} mot ${f(v.ma50)}, behöver ${pc(v.ma50/v.kurs-1)})`}${v.ifall?'':' · inte i fallläge'}.`} ${esc(v.test)}</span></div>`}).join('');
 const E=D.egna||[];
