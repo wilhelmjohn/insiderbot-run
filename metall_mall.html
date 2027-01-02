@@ -61,6 +61,12 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 </section>
 
 <section>
+  <h2>Vändning och hävstång</h2>
+  <div class="mut">Hävstång i gruvbolagen har bara fungerat när GDX först fallit minst 30 % och sedan stängt över sitt 50-dagarssnitt: då slipper man det fallande skedet där hävstången slår hårdast. Köp direkt vid fallet med 2x gav −78 % som sämsta affär. Förvarningarna kommer tidigare men är svagare. RSI-divergens och korsning av MA20 gav sämre resultat och visas inte.</div>
+  <div class="sig" id="vand"></div>
+</section>
+
+<section>
   <h2>Guld och silver, två år</h2>
   <div class="chart" id="c1"><svg id="gs" height="300" role="img" aria-label="Guld och silver senaste två åren med 200-dagarssnitt, indexerat"></svg>
     <div class="lgd"><span><i class="sw" style="background:var(--gold)"></i>Guld</span><span><i class="sw" style="background:var(--silv)"></i>Silver</span><span>Streckat: 200-dagarssnitt</span><span>Index, 100 = två år sedan. Logaritmisk skala</span></div>
@@ -109,6 +115,7 @@ ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
     <li>Håll 60 börsdagar, cirka tre månader, och sälj vid öppning. Ligger signalen kvar köps en ny affär direkt. Inget stopp: nedgångarna är korta och våldsamma, och ett snävt stopp löses ut i onödan.</li>
     <li>Notiser: köp och sälj i papperstestet, fallsignalen slår till eller släpper, ett instrument i fallmätaren går under sin gräns, Pan American, Hecla eller First Majestic stänger över sitt 50-dagarssnitt (första tecknet på vändning), och egna positioner under stopp.</li>
     <li>Eget konto för metallerna, skilt från Indexboost. Pengarna står utanför mellan fallen: papperstestet var inne ungefär en tredjedel av tiden sedan 2007.</li>
+    <li>Hävstång (t.ex. bull-certifikat på gruvbolag eller silver) bara när GDX stängt över sitt 50-dagarssnitt efter ett fall på minst 30 %, i cirka 20 börsdagar. Få tillfällen (16) och hittat i samma data som testet: räkna med sämre utfall.</li>
     <li>Fonderna (GDX, SIL) höll bättre än enskilda bolag. Enskilda silvergruvor vid −50 % har gett högt snitt men låg median: några få jättestudsar bär resultatet, och enskilda affärer har gått −40 till −65 %.</li>
     <li>Risk: fallsignalen slår fel ungefär var tredje gång, och förlusterna kan bli stora (2008 och 2013). Den hittades i samma data som den testas på: räkna med sämre utfall framåt.</li>
   </ul>
@@ -145,6 +152,7 @@ $('lage3').textContent=`GDX ${pc(FL.franTopp)} från 1-årstoppen ${nf(FL.topp)}
 const BT={bast:['bäst i testet','bast'],bra:['bra i testet','bast'],ok:['medel',''],vild:['stor spridning',''],svag:['svag','']};
 $('sig').innerHTML=D.signaler.map(s=>`<div class="sr"><span class="st ${s.aktiv?'ja':'nej'}">${s.aktiv?'PÅ':'AV'}</span><span class="nm">${esc(s.namn)} <span class="mut">−${Math.round(s.grans*100)} %</span><span class="tag ${BT[s.betyg][1]}">${BT[s.betyg][0]}</span></span><span class="vl n ${s.aktiv?'pos':'mut'}">${pc(s.franTopp,0)}</span><span class="tx">${s.aktiv?`Under gränsen sedan ${ddy(s.sedan)}.`:`Gränsen ligger vid ${nf(s.nivå)}, ${pc(s.kvar,0)} härifrån.`} ${esc(s.test)}</span></div>`).join('');
 
+$('vand').innerHTML=(D.vand||[]).map(v=>{const kv=v.id==='v_SG';const f=x=>kv?nf(x,4):nf(x);return `<div class="sr"><span class="st ${v.aktiv?'ja':'nej'}">${v.aktiv?'PÅ':'AV'}</span><span class="nm">${esc(v.namn)}<span class="tag ${v.typ==='havstang'?'bast':''}">${v.typ==='havstang'?'hävstång 2x':'förvarning'}</span></span><span class="vl n ${v.vs50>0?'pos':'mut'}">${pc(v.vs50)}</span><span class="tx">${v.aktiv?`På sedan ${ddy(v.sedan)}.`:`${v.over?'Över MA50':`Under MA50 (${f(v.kurs)} mot ${f(v.ma50)}, behöver ${pc(v.ma50/v.kurs-1)})`}${v.ifall?'':' · inte i fallläge'}.`} ${esc(v.test)}</span></div>`}).join('');
 const E=D.egna||[];
 $('egna').innerHTML=E.length?`<div class="scroll"><table><thead><tr><th>Bolag</th><th>Antal</th><th>Köpt</th><th>Nu</th><th>Resultat</th><th>Stopp</th></tr></thead><tbody>${E.map(p=>`<tr><td>${esc(p.namn||p.ticker)} <span class="mut">${esc(p.ticker)}</span></td><td class="n">${p.antal??'–'}</td><td class="n">${nf(p.kurs)} <span class="mut">${p.datum?dd(p.datum):''}</span></td><td class="n">${nf(p.nu)}</td><td class="n ${cls(p.res)}"><b>${pc(p.res)}</b></td><td class="n ${p.under_stopp?'neg':''}">${p.stopp?nf(p.stopp):'–'}${p.under_stopp?' · under':''}</td></tr>`).join('')}</tbody></table></div>`
  :'<div class="empty">Inga positioner inlagda ännu. Säg till i chatten när du köper (bolag, antal, kurs och stopp), så följs de här med notis om kursen går under stoppet.</div>';

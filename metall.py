@@ -184,6 +184,28 @@ for tk, namn, gr, test, betyg in FALL:
                      "kvar": r4((1 - gr) / (1 + ft) - 1), "test": test, "betyg": betyg})
 gs = float(kv.iloc[-1])
 
+# ---- vändning: hävstångssignal och förvarningar (test 2 jan 2027, hav.py och tidig.py) ----
+def ma50_lage(s, fallgrans=0.30):
+    s = s.dropna(); m = s.rolling(50).mean(); tp = s.rolling(252, min_periods=200).max()
+    ft = float(s.iloc[-1] / tp.iloc[-1] - 1); over = bool(s.iloc[-1] > m.iloc[-1])
+    j = len(s) - 1
+    while over and j > 0 and s.iloc[j - 1] > m.iloc[j - 1]:
+        j -= 1
+    return {"kurs": r4(s.iloc[-1], 2), "ma50": r4(m.iloc[-1], 2), "vs50": r4(s.iloc[-1] / m.iloc[-1] - 1), "franTopp": r4(ft),
+            "ifall": ft <= -fallgrans, "over": over, "sedan": ds(s.index[j]) if over else None,
+            "aktiv": bool(over and ft <= -fallgrans)}
+gsr = (silv / gold).dropna()
+vand = [
+    {"id": "v_GDX", "namn": "GDX över MA50 efter fall på 30 %", "typ": "havstang", **ma50_lage(px["GDX"]["Close"]),
+     "test": "Hävstångssignalen. 2x i 20 dagar: snitt +16 %, median +23 %, 11 av 16 plus, sämsta −33 % (2008–2022). Utan hävstång +8 %."},
+    {"id": "v_SI", "namn": "Silver över MA50 efter fall på 30 %", "typ": "forvarning", **ma50_lage(silv),
+     "test": "Förvarning för GDX, kommer något tidigare. GDX 2x i 20 dagar: median +13 %, 9 av 14 plus, sämsta −31 %."},
+    {"id": "v_SG", "namn": "Silver starkare än guld (kvot över MA50)", "typ": "forvarning", **ma50_lage(gsr, 9.9),
+     "test": "Tidigast av de tester som höll, när GDX är i fall. GDX 2x i 20 dagar: median +5 %, sämsta −14 % men dipp −43 %."},
+]
+vand[2]["ifall"] = bool(signaler[0]["aktiv"]); vand[2]["aktiv"] = bool(vand[2]["over"] and signaler[0]["aktiv"])
+vand[2]["kurs"] = r4(gsr.iloc[-1], 4); vand[2]["ma50"] = r4(gsr.rolling(50).mean().iloc[-1], 4)
+
 bolag = []
 for tk, namn, typ in BOLAG:
     t = trend(px[tk]["Close"]); t.update(ticker=tk, namn=namn, typ=typ, valuta="SEK" if tk.endswith(".ST") else "USD")
@@ -210,7 +232,7 @@ serie = [[ds(t), r4(gser[t], 1), r4(sser[t], 2), r4(g200[t], 1), r4(s200[t], 2),
           int(expo[i] > 0), int(si[i])] for i, t in zip(range(N - n2, N), ser_idx)]
 
 ut = {"uppdaterad": idag, "guld": G, "silver": S_, "kvot": {"nu": r4(gs, 1), "snitt2": r4(kv[-504:].mean(), 1)},
-      "fall": lage_sig, "signaler": signaler, "bolag": bolag, "egna": egna, "facit": facit, "ar": arlista, "kurva": kurva,
+      "fall": lage_sig, "signaler": signaler, "vand": vand, "bolag": bolag, "egna": egna, "facit": facit, "ar": arlista, "kurva": kurva,
       "papper": papper, "affarer": affarer[-14:], "serie": serie,
       "regler": {"troskel": TROSKEL, "hall": HALL, "kost": KOST}}
 print(json.dumps({"uppdaterad": idag, "fall": lage_sig, "guld": {k: G[k] for k in ("kurs", "vs200", "rsi9")},
@@ -249,6 +271,11 @@ for sg in signaler:
         continue   # täcks av fallsignalen ovan
     lagra("fall_" + sg["id"], sg["aktiv"], f"Metall: {sg['namn']} har fallit {round(sg['grans'] * 100)} %" if sg["aktiv"] else "",
           f"{sg['namn']} står {pc(sg['franTopp'])} från 1-årstoppen ({nf(sg['kurs'], 2)} mot topp {nf(sg['topp'], 2)}). {sg['test']}", 4)
+for v in vand:
+    prio = 5 if v["typ"] == "havstang" else 4
+    lagra(v["id"], v["aktiv"], (("Metall: hävstångsläge i gruvbolagen" if v["typ"] == "havstang" else "Metall: förvarning, vändning på gång")
+                                if v["aktiv"] else ""),
+          f"{v['namn']}. Nu {nf(v['kurs'], 2)} mot MA50 {nf(v['ma50'], 2)} ({pc(v['vs50'])}). {v['test']}", prio)
 for b in bolag:
     if b["ticker"] in MA50_NOTIS:
         ov = b["vs50"] > 0
