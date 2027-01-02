@@ -36,6 +36,11 @@ h2{font-size:21px}
 .bar i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:3px}
 .txt{font-size:14px;margin:0;max-width:70ch}
 .txt span{color:var(--mut)}
+.ag{display:flex;flex-direction:column;gap:4px;font-size:14px;max-width:70ch}
+.ag .sb{display:flex;align-items:center;gap:10px}.ag .sb .bar{flex:1;height:8px;border-radius:4px;background:var(--bar);position:relative;overflow:hidden}
+.ag .sb .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--pos,#1a8a4c)}.ag .sb .bar em{position:absolute;top:0;bottom:0;width:2px;left:90%;background:currentColor}
+.ag table{border-collapse:collapse;width:100%}.ag td{padding:3px 0;border-top:1px solid var(--line,#ddd)}.ag td:nth-child(2){text-align:right;white-space:nowrap;padding-right:10px}.ag td:last-child{text-align:right;white-space:nowrap}
+.acc{font-size:12px;font-weight:600;padding:1px 7px;border-radius:8px;background:var(--line,#ddd)}.acc.ja{color:var(--pos,#1a8a4c)}.acc.nej{color:var(--neg,#c2402f)}
 a{color:var(--acc)}
 details.old summary{cursor:pointer;color:var(--mut)}
 .hjalp{font-size:14px;color:var(--mut);display:grid;gap:6px}
@@ -91,8 +96,15 @@ function kort(r){
     <div class="meta"><span>Acceptfrist <b>${r.accept_slut?dat(r.accept_start)+"–"+dat(r.accept_slut):"ej känd"}</b>${acc?" · "+acc:""}</span><span>Utbetalning ca <b>${dat(r.utbetalning)}</b></span><span>Bud lagt <b>${dat(r.annonserad)}</b></span></div>
     <p class="txt"><span>Villkor:</span> ${esc(r.villkor)}</p>
     <p class="txt"><span>Risk:</span> ${esc(r.risk)}</p>
+    ${agare(r)}
     ${r.kalla?`<p class="txt"><a href="${esc(r.kalla)}" target="_blank" rel="noopener">Källa</a></p>`:""}
   </article>`}
+function agare(r){
+  if(!r.agare&&r.sakrat==null)return"";
+  const s=r.sakrat!=null?`<div class="sb"><span>Säkrat <b>${String(r.sakrat).replace(".",",")} %</b></span><div class="bar"><i style="width:${Math.min(100,r.sakrat)}%"></i><em title="90 %"></em></div><span style="color:var(--mut);font-size:12px">streck = 90 %</span></div>`:"";
+  const rows=(r.agare||[]).map(a=>{const c=a.accept==="ja"?'<span class="acc ja">accepterar</span>':a.accept==="nej"?'<span class="acc nej">säger nej</span>':a.accept?`<span class="acc">${esc(a.accept)}</span>`:'<span class="acc">okänt</span>';return `<tr><td>${esc(a.namn)}</td><td>${a.andel!=null?String(a.andel).replace(".",",")+" %":"–"}</td><td>${c}</td></tr>`}).join("");
+  return `<div class="ag"><span class="txt"><span>Ägare</span></span>${s}${rows?`<table>${rows}</table>`:""}</div>`;
+}
 const akt=D.bud.filter(r=>r.status==="aktivt"), old=D.bud.filter(r=>r.status!=="aktivt");
 document.getElementById("aktiva").innerHTML=`<h2>Pågående bud (${akt.length})</h2>`+akt.map(kort).join("");
 if(old.length)document.getElementById("gamla").innerHTML=`<details class="old"><summary>Avslutade bud (${old.length})</summary><div style="display:grid;gap:14px;margin-top:12px">${old.map(r=>kort(r).replace('<span class="chip">'+esc(r.typ)+'</span>','<span class="chip">'+esc(r.status.replace("fullfoljt","fullföljt"))+'</span>')).join("")}</div></details>`;
