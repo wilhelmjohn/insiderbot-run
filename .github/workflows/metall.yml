@@ -1,0 +1,49 @@
+name: Metallkollen
+
+# Guld, silver och gruvbolag: fallmätaren och papperstestet Fallsignalen (metall.py, upplägg 2027-01-02).
+on:
+  schedule:
+    - cron: "20 22 * * 1-5"   # efter USA-stängningen (GitHub startar ofta senare)
+  workflow_dispatch:
+
+concurrency:
+  group: metall
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  kor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wilhelmjohn/insiderbot
+          token: ${{ secrets.DATA_PAT }}
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          path: _kod
+          persist-credentials: false
+      - run: cp _kod/metall.py _kod/metall_mall.html _kod/notis.py .
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy requests yfinance
+      - name: Metallkollen
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          METALL_LANK: https://claude.ai/artifact/NfwAu4Mh6HpBKd3E9psmH2
+        run: python -u metall.py
+      - name: Spara
+        run: |
+          git config user.name "insiderbot"
+          git config user.email "insiderbot@users.noreply.github.com"
+          for f in metall.json metall.html metall_notis.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet || git commit -m "metall: $(TZ=Europe/Stockholm date +'%F %H:%M')"
+          for i in 1 2 3 4; do
+            if git pull --rebase -X theirs --autostash origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep $((RANDOM % 15 + 5))
+          done
+          exit 1

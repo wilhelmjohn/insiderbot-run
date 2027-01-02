@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metallkollen</title>
+<meta name="claude:search" content="Metallkollen: läget för guld och silver (trend, RSI, guld/silver-kvot), signaler från gruvbolagstestet, nio gruv- och streamingbolag och GDX med kurs och trend, egna positioner med stopp, och papperstestet Fallsignalen (köp GDX när den ligger minst 30 % under 1-årstoppen, håll 60 börsdagar) med facit sedan 2007 mot GDX och guld.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ecebe8,#151513);--card:light-dark(#f7f6f3,#1d1d1a);--ink:light-dark(#141311,#edece8);--mute:light-dark(#62605a,#9d9b94);--line:light-dark(#d3d1cb,#2e2d29);--gold:light-dark(#9a6b00,#e0b343);--silv:light-dark(#5b6470,#b7c0cc);--acc:light-dark(#2f5fb8,#82a8ee);--up:light-dark(#1b7a45,#5fcf8c);--dn:light-dark(#b33a2e,#f08a80);--band:light-dark(rgba(27,122,69,.15),rgba(95,207,140,.17));--band2:light-dark(rgba(154,107,0,.10),rgba(224,179,67,.10))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-inline:max(16px,env(safe-area-inset-left,0px));padding-block:20px 48px}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+h1{font-weight:600;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-weight:600;font-size:20px;margin:0 0 2px;text-wrap:balance}
+.mut{color:var(--mute);font-size:14px}
+.n{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+section{display:flex;flex-direction:column;gap:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-weight:500;color:var(--mute)}
+tr.hl td{font-weight:600}tr.grp td{color:var(--mute);font-size:12px;letter-spacing:.06em;text-transform:uppercase;border-bottom:none;padding-top:14px}
+.pos{color:var(--up)}.neg{color:var(--dn)}
+.met{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.mc{background:var(--card);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.mc .lbl{font-size:13px;color:var(--mute);letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%}
+.mc .v{font-size:28px;font-weight:600;line-height:1.15}
+.mc .s{font-size:13px;color:var(--mute)}
+.state{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+.big{font-size:clamp(26px,5vw,38px);font-weight:600;line-height:1.1}.big.in{color:var(--up)}.big.out{color:var(--mute)}
+.sig{display:flex;flex-direction:column;gap:0}
+.sr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;padding:10px 2px;border-bottom:1px solid var(--line);align-items:baseline}
+.sr .st{font-size:13px;font-weight:600;border-radius:5px;padding:1px 7px;align-self:center}
+.st.ja{background:var(--band);color:var(--up)}.st.nej{background:var(--line);color:var(--mute)}
+.sr .nm{font-weight:500}.sr .vl{text-align:right}.sr .tx{grid-column:2/4;font-size:13px;color:var(--mute)}
+.tag{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin-left:6px}.tag.bast{color:var(--up)}
+.chart{background:var(--card);border-radius:10px;padding:12px 8px 6px;position:relative}
+.chart svg{display:block;width:100%}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);padding:0 8px}
+.sw{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap}
+.empty{background:var(--card);border-radius:10px;padding:14px;font-size:14px;color:var(--mute)}
+ul.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+</style></head><body><main>
+
+<section>
+  <div><h1>Metallkollen</h1><div class="mut" id="upd"></div></div>
+  <div class="met" id="met"></div>
+</section>
+
+<section>
+  <h2>Fallsignalen</h2>
+  <div class="state"><span class="big" id="lage"></span><span class="mut" id="lage2"></span></div>
+  <div class="mut" id="lage3"></div>
+</section>
+
+<section>
+  <h2>Fallmätaren</h2>
+  <div class="mut">Hur långt varje instrument ligger från sin högsta stängning senaste året, mot gränsen som gav bäst utfall i testet (60 börsdagar efter första dagen under gränsen, sedan 2003). Notis när en gräns passeras.</div>
+  <div class="sig" id="sig"></div>
+</section>
+
+<section>
+  <h2>Guld och silver, två år</h2>
+  <div class="chart" id="c1"><svg id="gs" height="300" role="img" aria-label="Guld och silver senaste två åren med 200-dagarssnitt, indexerat"></svg>
+    <div class="lgd"><span><i class="sw" style="background:var(--gold)"></i>Guld</span><span><i class="sw" style="background:var(--silv)"></i>Silver</span><span>Streckat: 200-dagarssnitt</span><span>Index, 100 = två år sedan. Logaritmisk skala</span></div>
+    <div class="tip" id="tip1" hidden></div>
+  </div>
+</section>
+
+<section>
+  <h2>GDX och fallgränsen</h2>
+  <div class="chart" id="c2"><svg id="gd" height="260" role="img" aria-label="GDX senaste två åren med gränsen 30 procent under 1-årstoppen och perioder inne"></svg>
+    <div class="lgd"><span><i class="sw" style="background:var(--ink)"></i>GDX</span><span><i class="sw" style="background:var(--dn)"></i>Gräns: −30 % från 1-årstopp</span><span><i class="sw" style="background:var(--band)"></i>Papperstestet inne</span></div>
+    <div class="tip" id="tip2" hidden></div>
+  </div>
+</section>
+
+<section>
+  <h2>Mina positioner</h2>
+  <div id="egna"></div>
+</section>
+
+<section>
+  <h2>Bolagen</h2>
+  <div class="mut">Kurs i handelsvalutan. Från topp = mot högsta stängning senaste året. Köps på Nordnet under samma kortnamn (Lundin Gold i Stockholm).</div>
+  <div class="scroll"><table id="bol"></table></div>
+</section>
+
+<section>
+  <h2>Affärerna</h2>
+  <div class="mut">GDX köpt vid öppning dagen efter signal och såld vid öppning efter 60 börsdagar, efter 0,2 % kostnad vid köp och sälj. Papperstestet räknas från 4 jan 2027 och tar över den pågående affären.</div>
+  <div class="scroll"><table id="aff"></table></div>
+</section>
+
+<section>
+  <h2 id="fach"></h2>
+  <div class="scroll"><table id="jmf"></table></div>
+  <div class="chart"><svg id="eq" height="260" role="img" aria-label="Fallsignalen, GDX och guld sedan 2007, logaritmisk skala"></svg>
+    <div class="lgd" id="eql"></div>
+  </div>
+  <div class="scroll"><table id="artab"></table></div>
+</section>
+
+<section>
+  <h2>Regler och upplägg</h2>
+  <ul class="rules">
+    <li>Köp GDX (eller en UCITS-fond med gruvbolag, t.ex. VanEck Gold Miners UCITS) vid öppning dagen efter att GDX stängt minst 30 % under sin högsta stängning senaste året.</li>
+    <li>Håll 60 börsdagar, cirka tre månader, och sälj vid öppning. Ligger signalen kvar köps en ny affär direkt. Inget stopp: nedgångarna är korta och våldsamma, och ett snävt stopp löses ut i onödan.</li>
+    <li>Notiser: köp och sälj i papperstestet, fallsignalen slår till eller släpper, ett instrument i fallmätaren går under sin gräns, Pan American, Hecla eller First Majestic stänger över sitt 50-dagarssnitt (första tecknet på vändning), och egna positioner under stopp.</li>
+    <li>Eget konto för metallerna, skilt från Indexboost. Pengarna står utanför mellan fallen: papperstestet var inne ungefär en tredjedel av tiden sedan 2007.</li>
+    <li>Fonderna (GDX, SIL) höll bättre än enskilda bolag. Enskilda silvergruvor vid −50 % har gett högt snitt men låg median: några få jättestudsar bär resultatet, och enskilda affärer har gått −40 till −65 %.</li>
+    <li>Risk: fallsignalen slår fel ungefär var tredje gång, och förlusterna kan bli stora (2008 och 2013). Den hittades i samma data som den testas på: räkna med sämre utfall framåt.</li>
+  </ul>
+  <div class="mut">Det här är ett papperstest, ingen köp- eller säljrekommendation.</div>
+</section>
+
+<script>
+{
+const D=/*__DATA__*/null;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(x,d=2)=>x==null?'–':x.toLocaleString('sv-SE',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','−');
+const pc=(x,d=1)=>x==null?'–':(x>0?'+':x<0?'−':'±')+Math.abs(x*100).toFixed(d).replace('.',',')+' %';
+const cls=x=>x>0?'pos':x<0?'neg':'';
+const MON=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+const dd=s=>`${+s.slice(8,10)} ${MON[+s.slice(5,7)-1]}`;
+const ddy=s=>`${dd(s)} ${s.slice(0,4)}`;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const G=D.guld,S=D.silver,FL=D.fall,F=D.facit,H=D.regler.hall;
+
+$('upd').textContent=`Uppdaterad ${ddy(D.uppdaterad)} · guld, silver och gruvbolag · papperstest`;
+const mc=(lbl,col,v,s)=>`<div class="mc"><div class="lbl">${col?`<i class="dot" style="background:var(${col})"></i>`:''}${esc(lbl)}</div><div class="v n">${v}</div><div class="s">${s}</div></div>`;
+const tr=t=>`${pc(t.d1)} i går · ${pc(t.ar,0)} på ett år · ${pc(t.franTopp,0)} från topp<br>${t.vs200>0?'Över':'Under'} MA200 (${pc(t.vs200,0)}) · MA50 pekar ${t.ma50_upp?'uppåt':'nedåt'} · RSI(9) ${nf(t.rsi9,0)}`;
+$('met').innerHTML=mc('Guld','--gold',nf(G.kurs,0)+' $',tr(G))+mc('Silver','--silv',nf(S.kurs,2)+' $',tr(S))
+ +mc('Guld / silver',null,nf(D.kvot.nu,1),`Snitt två år ${nf(D.kvot.snitt2,1)}. Högt tal = silver billigt mot guld. Gräns i signalen: 85.`);
+
+const P=(D.papper.affarer||[]).slice(-1)[0];
+const inne=FL.inne||FL.kop_imorgon;
+$('lage').textContent=FL.kop_imorgon?'Köp GDX i morgon':FL.salj_imorgon?'Sälj GDX i morgon':FL.inne?'Inne i GDX':'Ute';
+$('lage').classList.add(inne&&!FL.salj_imorgon?'in':'out');
+$('lage2').textContent=FL.inne&&P?`Köpt ${ddy(P.start)} för ${nf(P.kop)} $, ${pc(P.resultat)} hittills, ${P.kvar} börsdagar kvar.`:'';
+$('lage3').textContent=`GDX ${pc(FL.franTopp)} från 1-årstoppen ${nf(FL.topp)} $. Signalen gäller under ${nf(FL.grans)} $`+(FL.aktiv?`, och har legat på sedan ${ddy(FL.sedan)}.`:'. Den ligger inte på nu.');
+
+const BT={bast:['bäst i testet','bast'],bra:['bra i testet','bast'],ok:['medel',''],vild:['stor spridning',''],svag:['svag','']};
+$('sig').innerHTML=D.signaler.map(s=>`<div class="sr"><span class="st ${s.aktiv?'ja':'nej'}">${s.aktiv?'PÅ':'AV'}</span><span class="nm">${esc(s.namn)} <span class="mut">−${Math.round(s.grans*100)} %</span><span class="tag ${BT[s.betyg][1]}">${BT[s.betyg][0]}</span></span><span class="vl n ${s.aktiv?'pos':'mut'}">${pc(s.franTopp,0)}</span><span class="tx">${s.aktiv?`Under gränsen sedan ${ddy(s.sedan)}.`:`Gränsen ligger vid ${nf(s.nivå)}, ${pc(s.kvar,0)} härifrån.`} ${esc(s.test)}</span></div>`).join('');
+
+const E=D.egna||[];
+$('egna').innerHTML=E.length?`<div class="scroll"><table><thead><tr><th>Bolag</th><th>Antal</th><th>Köpt</th><th>Nu</th><th>Resultat</th><th>Stopp</th></tr></thead><tbody>${E.map(p=>`<tr><td>${esc(p.namn||p.ticker)} <span class="mut">${esc(p.ticker)}</span></td><td class="n">${p.antal??'–'}</td><td class="n">${nf(p.kurs)} <span class="mut">${p.datum?dd(p.datum):''}</span></td><td class="n">${nf(p.nu)}</td><td class="n ${cls(p.res)}"><b>${pc(p.res)}</b></td><td class="n ${p.under_stopp?'neg':''}">${p.stopp?nf(p.stopp):'–'}${p.under_stopp?' · under':''}</td></tr>`).join('')}</tbody></table></div>`
+ :'<div class="empty">Inga positioner inlagda ännu. Säg till i chatten när du köper (bolag, antal, kurs och stopp), så följs de här med notis om kursen går under stoppet.</div>';
+
+const TYP=['Silver','Guld','Streaming','Fond'],TN={Silver:'Silvergruvor',Guld:'Guldgruvor',Streaming:'Royalty och streaming',Fond:'Fond'};
+$('bol').innerHTML='<thead><tr><th>Bolag</th><th>Kurs</th><th>I går</th><th>20 d</th><th>1 år</th><th>Från topp</th><th>MA50</th><th>MA200</th><th>RSI(14)</th></tr></thead><tbody>'
+ +TYP.map(t=>`<tr class="grp"><td colspan="9">${TN[t]}</td></tr>`+D.bolag.filter(b=>b.typ===t).map(b=>`<tr><td>${esc(b.namn)} <span class="mut">${esc(b.ticker.replace('.ST',''))}</span></td><td class="n">${nf(b.kurs)}${b.valuta==='SEK'?' kr':''}</td><td class="n ${cls(b.d1)}">${pc(b.d1)}</td><td class="n ${cls(b.d20)}">${pc(b.d20)}</td><td class="n ${cls(b.ar)}">${pc(b.ar,0)}</td><td class="n ${b.franTopp<=-0.3?'neg':''}">${pc(b.franTopp,0)}</td><td class="n ${cls(b.vs50)}">${pc(b.vs50,0)}</td><td class="n ${cls(b.vs200)}">${pc(b.vs200,0)}</td><td class="n">${nf(b.rsi14,0)}</td></tr>`).join('')).join('')+'</tbody>';
+
+$('aff').innerHTML='<thead><tr><th>Köpt</th><th>Kurs</th><th>Såld</th><th>Kurs</th><th>Resultat</th></tr></thead><tbody>'+D.affarer.slice().reverse().map(x=>`<tr><td>${ddy(x.start)}</td><td class="n">${nf(x.kop)}</td><td>${x.slut?ddy(x.slut):'pågår'}</td><td class="n">${x.salj!=null?nf(x.salj):'–'}</td><td class="n ${cls(x.resultat)}"><b>${pc(x.resultat)}</b> <span class="mut">${x.slut?'':'hittills, '}${x.dagar} d</span></td></tr>`).join('')+'</tbody>';
+
+const SG=F.sig;
+$('fach').textContent=`Sedan 2007: fallsignalen ${pc(SG.ar)} per år med största fall ${pc(SG.dd,0)}, GDX ${pc(F.gdx.ar)} med ${pc(F.gdx.dd,0)}`;
+const rad=[['Fallsignalen (GDX 60 dagar)',SG,1],['GDX hela tiden',F.gdx,0],['Guld hela tiden (jämförelse)',F.guld,0]];
+$('jmf').innerHTML='<thead><tr><th>Strategi</th><th>Per år</th><th>Största fall</th><th>Sämsta år</th><th>Förlustår</th><th>Sharpe</th></tr></thead><tbody>'+rad.map(([t,x,h])=>`<tr${h?' class="hl"':''}><td>${esc(t)}</td><td class="n ${cls(x.ar)}">${pc(x.ar)}</td><td class="n">${pc(x.dd,0)}</td><td class="n ${cls(x.samsta_ar)}">${pc(x.samsta_ar)}</td><td class="n">${x.forlustar} av ${Math.round(F.ar_antal)}</td><td class="n">${nf(x.sharpe)}</td></tr>`).join('')+'</tbody>';
+$('artab').innerHTML=`<caption class="mut" style="caption-side:top;text-align:left;padding-bottom:6px">${SG.affarer} avslutade affärer, ${Math.round(SG.vinst*100)} % vinnande, snitt ${pc(SG.snitt)}, median ${pc(SG.median)}, sämsta ${pc(SG.samsta)}, bästa ${pc(SG.basta)}. Inne ${Math.round(SG.inne*100)} % av tiden, pengarna ligger annars utan ränta.</caption><thead><tr><th>År</th><th>Fallsignalen</th><th>GDX</th><th>Guld</th></tr></thead><tbody>`+D.ar.slice().reverse().map(([y,...v])=>`<tr><td>${y}${y==+D.uppdaterad.slice(0,4)?' (hittills)':''}</td>${v.map(x=>`<td class="n ${cls(x)}">${x===0?'<span class="mut">ute</span>':pc(x)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+const LIN=[['Fallsignalen','--up',2.2],['GDX','--ink',1.2],['Guld','--gold',1.5]];
+$('eql').innerHTML=LIN.map(([t,c])=>`<span><i class="sw" style="background:var(${c})"></i>${esc(t)}</span>`).join('')+'<span>Logaritmisk skala, 1 = start</span>';
+
+function months(s,S,x,W,y0){let last=-1e9;S.forEach((r,i)=>{const m=r[0].slice(5,7);if(i&&m!==S[i-1][0].slice(5,7)&&x(i)-last>(m==='01'?52:40)&&x(i)<W-30){last=x(i);s.v+=`<text x="${x(i)}" y="${y0}" font-size="11" text-anchor="middle" fill="${css('--mute')}">${MON[+m-1]}${m==='01'?' '+r[0].slice(2,4):''}</text>`}})}
+function hover(svg,tipId,boxId,n,x,bw,Lm,T,B,lines){
+  const tip=$(tipId);let hov=svg.querySelector('.hov');
+  svg.onpointermove=e=>{const b=svg.getBoundingClientRect();const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-b.left-Lm)/bw)));
+    hov.setAttribute('x1',x(i));hov.setAttribute('x2',x(i));hov.setAttribute('visibility','visible');
+    tip.textContent='';lines(i).forEach(t=>{const d=document.createElement('div');d.textContent=t;tip.append(d)});
+    tip.hidden=false;const cw=$(boxId).clientWidth;tip.style.left=Math.min(Math.max(0,x(i)+12),cw-tip.offsetWidth-4)+'px';tip.style.top='12px'};
+  svg.onpointerleave=()=>{tip.hidden=true;hov.setAttribute('visibility','hidden')};
+}
+function gs(){
+  const svg=$('gs'),W=svg.clientWidth,Sr=D.serie,n=Sr.length,Lm=40,R=10,T=10,B=276;
+  const g0=Sr[0][1],s0=Sr[0][2],ix=(v,b)=>100*v/b;
+  const vals=Sr.flatMap(r=>[ix(r[1],g0),ix(r[2],s0),ix(r[3],g0),ix(r[4],s0)]).filter(v=>v>0);
+  const lo=Math.log(Math.min(...vals)*.95),hi=Math.log(Math.max(...vals)*1.04);
+  const x=i=>Lm+(W-Lm-R)*i/(n-1),bw=(W-Lm-R)/(n-1),y=v=>T+(B-T)*(1-(Math.log(v)-lo)/(hi-lo));
+  const o={v:''};
+  for(const t of [50,75,100,150,200,300,400].filter(t=>Math.log(t)>lo&&Math.log(t)<hi)) o.v+=`<line x1="${Lm}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--line')}"/><text x="${Lm-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${t}</text>`;
+  const pl=(k,b,c,w,dash)=>`<polyline fill="none" stroke="${css(c)}" stroke-width="${w}" ${dash?'stroke-dasharray="4 4"':''} stroke-linejoin="round" points="${Sr.map((r,i)=>r[k]?x(i).toFixed(1)+','+y(ix(r[k],b)).toFixed(1):'').filter(Boolean).join(' ')}"/>`;
+  o.v+=pl(3,g0,'--gold',1.2,1)+pl(4,s0,'--silv',1.2,1)+pl(2,s0,'--silv',1.8)+pl(1,g0,'--gold',1.8);
+  months(o,Sr,x,W,294);
+  o.v+=`<line class="hov" x1="0" x2="0" y1="${T}" y2="${B}" stroke="${css('--mute')}" visibility="hidden"/>`;
+  svg.innerHTML=o.v;
+  hover(svg,'tip1','c1',n,x,bw,Lm,T,B,i=>{const r=Sr[i];return[ddy(r[0]),`Guld ${nf(r[1],0)} $ (MA200 ${nf(r[3],0)})`,`Silver ${nf(r[2],2)} $ (MA200 ${nf(r[4],2)})`,`Kvot ${nf(r[1]/r[2],1)}`]});
+}
+function gd(){
+  const svg=$('gd'),W=svg.clientWidth,Sr=D.serie,n=Sr.length,Lm=40,R=10,T=10,B=236;
+  const vals=Sr.flatMap(r=>[r[5],r[6]]).filter(v=>v);const lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.04;
+  const x=i=>Lm+(W-Lm-R)*i/(n-1),bw=(W-Lm-R)/(n-1),y=v=>B-(B-T)*(v-lo)/(hi-lo);
+  const o={v:''};
+  Sr.forEach((r,i)=>{if(r[7])o.v+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${T}" width="${Math.max(1.2,bw).toFixed(2)}" height="${B-T}" fill="${css('--band')}"/>`});
+  const st=(hi-lo)>80?20:(hi-lo)>40?10:5;
+  for(let t=Math.ceil(lo/st)*st;t<hi;t+=st) o.v+=`<line x1="${Lm}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--line')}"/><text x="${Lm-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${t}</text>`;
+  o.v+=`<polyline fill="none" stroke="${css('--dn')}" stroke-width="1.4" stroke-dasharray="5 3" points="${Sr.map((r,i)=>r[6]?x(i).toFixed(1)+','+y(r[6]).toFixed(1):'').filter(Boolean).join(' ')}"/>`;
+  o.v+=`<polyline fill="none" stroke="${css('--ink')}" stroke-width="1.7" stroke-linejoin="round" points="${Sr.map((r,i)=>x(i).toFixed(1)+','+y(r[5]).toFixed(1)).join(' ')}"/>`;
+  months(o,Sr,x,W,254);
+  o.v+=`<line class="hov" x1="0" x2="0" y1="${T}" y2="${B}" stroke="${css('--mute')}" visibility="hidden"/>`;
+  svg.innerHTML=o.v;
+  hover(svg,'tip2','c2',n,x,bw,Lm,T,B,i=>{const r=Sr[i];return[ddy(r[0]),`GDX ${nf(r[5])} $ · gräns ${nf(r[6])} $`,`${r[7]?'Papperstestet inne':'Ute'}${r[8]?' · signal på':''}`]});
+}
+function eq(){
+  const svg=$('eq'),W=svg.clientWidth,H=260,K=D.kurva,n=K.length,Lm=44,R=10,T=10,B=24;
+  const all=K.flatMap(r=>r.slice(1)),lo=Math.log(Math.min(...all)*.95),hi=Math.log(Math.max(...all)*1.05);
+  const x=i=>Lm+(W-Lm-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(Math.log(v)-lo)/(hi-lo));
+  let s='';
+  for(const t of [0.25,0.5,1,2,4,8,16].filter(t=>Math.log(t)>lo&&Math.log(t)<hi)) s+=`<line x1="${Lm}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--line')}"/><text x="${Lm-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="${css('--mute')}">${nf(t,t<1?2:0)}</text>`;
+  const span=+K[n-1][0].slice(0,4)-+K[0][0].slice(0,4),st=Math.max(2,Math.ceil(span/Math.max(3,Math.floor((W-Lm-R)/50))));
+  let ly='';K.forEach((r,i)=>{const yy=r[0].slice(0,4);if(yy!==ly&&+yy%st===0&&x(i)<W-20&&x(i)>Lm+10)s+=`<text x="${x(i)}" y="${H-6}" font-size="11" text-anchor="middle" fill="${css('--mute')}">${yy}</text>`;ly=yy});
+  for(let j=LIN.length-1;j>=0;j--) s+=`<polyline fill="none" stroke="${css(LIN[j][1])}" stroke-width="${LIN[j][2]}" points="${K.map((r,i)=>x(i).toFixed(1)+','+y(r[j+1]).toFixed(1)).join(' ')}"/>`;
+  svg.innerHTML=s;
+}
+const draw=()=>{gs();gd();eq()};
+new ResizeObserver(draw).observe($('gs'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script>
+</main></body></html>
